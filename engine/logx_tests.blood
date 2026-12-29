@@ -1,0 +1,53 @@
+namespace logx
+
+priv fn energy(s: [f32], n: u64) -> f32 {
+    let sum = 0.0f32
+    for i in 0..n * 2 { sum += s[i] * s[i] }
+    sum
+}
+
+test "still liquid stays still" {
+    let s = Vec.filled<f32>(32 * 24 * PLANES, 0.0)
+    let out = Vec.filled<f32>(32 * 24 * 4, 0.0)
+    for _ in 0..20 { flow(mut s, mut out, 32, 24, 0.016, 1.0) }
+    for v in out { assert v == 0.0 }
+}
+
+test "a push moves the paint, dies down, and the paint comes home" {
+    let n: u64 = 48 * 32
+    let s = Vec.filled<f32>(n * PLANES, 0.0)
+    let out = Vec.filled<f32>(n * 4, 0.0)
+    stir(mut s, 48, 32, 24.0, 16.0, 40.0, 0.0, 8.0)
+    let start = energy(s, n)
+    for _ in 0..12 { flow(mut s, mut out, 48, 32, 0.016, 1.0) }
+    let mid = out[(16 * 48 + 26) * 4].abs()
+    assert mid > 0.5
+    for _ in 0..900 { flow(mut s, mut out, 48, 32, 0.016, 1.0) }
+    assert energy(s, n) < start * 0.01
+    for i in 0..n { assert out[i * 4].abs() < 0.2 }
+}
+
+test "the liquid never blows up, even when stirred hard" {
+    let n: u64 = 48 * 32
+    let s = Vec.filled<f32>(n * PLANES, 0.0)
+    let out = Vec.filled<f32>(n * 4, 0.0)
+    for k in 0..300u64 {
+        stir(mut s, 48, 32, (k * 7 % 48).to_f32(), (k * 5 % 32).to_f32(), 120.0, 90.0, 9.0)
+        flow(mut s, mut out, 48, 32, 0.033, 0.5)
+    }
+    for v in out { assert std.f32.is_finite(v) && v.abs() < 20000.0 }
+}
+
+test "sand uses every brightness equally and keeps early dots apart" {
+    let dots = Vec.filled<u8>(1024, 0u8)
+    let crowd = Vec.filled<f32>(2048, 0.0)
+    sand(mut dots, mut crowd, 32)
+    let dark = 0u64
+    let touching = 0u64
+    for i in 0..1024u64 {
+        if dots[i] < 128u8 { dark += 1 }
+        if dots[i] < 26u8 && dots[(i / 32) * 32 + (i + 1) % 32] < 26u8 { touching += 1 }
+    }
+    assert dark == 512
+    assert touching == 0
+}

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Logxrithm</title>
+<meta name="claude:search" content="Home page of Logxrithm, a creative studio site about logic and rhythm. Black glass with rainbow edges, as a spiral, river stones, rings, crystals, bubbles or a disco ball, fills the first screen. Visitors stir it, drag an x between grid and flow, or put their own photo through it. The pattern is different on every visit. A slider takes a 3D printed Kali statue from white print to copper to patina. Dark page, full-spectrum iridescent glass, fine dithered grain. Portfolio, fluid toy, maker website.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Logic × rhythm. Software, digital media and 3D prints by Eli in Tucson, Arizona.">
+<meta name="theme-color" content="#0a0a0c">
+<meta property="og:title" content="Logxrithm">
+<meta property="og:description" content="Logic × rhythm. Software, digital media and 3D prints.">
+<meta property="og:image" content="https://logxrithm.com/still.jpg">
+<link rel="icon" href="favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<a class="skip" href="#work">Skip to the work</a>
+
+<header class="hero" id="top">
+  <canvas id="field" aria-hidden="true"></canvas>
+  <nav aria-label="Main">
+    <a class="mark" href="#top" aria-label="Logxrithm, top of page"><img src="mark.png" alt="" width="44" height="44"></a>
+    <a href="#work">Work</a>
+    <a href="#name">The name</a>
+    <a href="#made">How it's made</a>
+    <a href="#contact">Contact</a>
+  </nav>
+  <div>
+    <h1 class="wordmark" aria-label="Logxrithm">Log<i>x</i>rithm</h1>
+    <div class="under">
+      <p>Logic × rhythm. Software, digital media and 3D prints by Eli in Tucson, Arizona.</p>
+      <div class="mixer">
+        <label for="x"><span>Logic</span>
+          <input id="x" type="range" min="0" max="1" step="0.01" value=".62" aria-label="Logic to rhythm" aria-describedby="says">
+          <span>Rhythm</span></label>
+        <output id="says" for="x">Mostly liquid, still counting. Stir it.</output>
+        <div class="options">
+          <label class="option"><svg viewBox="0 0 11 11" aria-hidden="true"><path d="M0 1h11v9H0zM1 2v5h1V6h1V5h1v1h1v1h1V6h1V5h1v1h1v1h1V2zM7 3h2v1H7z" fill-rule="evenodd"/></svg><span>Photo</span><input id="photo" type="file" accept="image/*" aria-label="Pour in a photo"></label>
+          <button class="option" id="back" type="button" hidden aria-label="Back to the glass"><svg viewBox="0 0 11 11" aria-hidden="true"><path d="M4 1h3v1h1v1h1v1h1v3H9v1H8v1H7v1H4V9H3V8H2V7H1V4h1V3h1V2h1z"/></svg><span>Glass</span></button>
+          <button class="option" id="shuffle" type="button"><svg viewBox="0 0 11 11" aria-hidden="true"><path d="M1 1h3v3H1zM7 1h3v3H7zM4 4h3v3H4zM1 7h3v3H1zM7 7h3v3H7z"/></svg><span>Shuffle</span></button>
+          <button class="option" id="grain" type="button" data-size="0" aria-label="Sand: dust"><svg viewBox="0 0 11 11" aria-hidden="true"><path class="s2" d="M1 1h4v4H1zM6 6h4v4H6z"/><path class="s1" d="M1 1h2v2H1zM5 1h2v2H5zM3 4h2v2H3zM7 4h2v2H7zM1 7h2v2H1zM5 7h2v2H5z"/><path class="s0" d="M1 1h1v1H1zM4 1h1v1H4zM7 1h1v1H7zM2 3h1v1H2zM5 3h1v1H5zM8 3h1v1H8zM1 5h1v1H1zM4 5h1v1H4zM7 5h1v1H7zM2 7h1v1H2zM5 7h1v1H5zM8 7h1v1H8zM1 9h1v1H1zM4 9h1v1H4zM7 9h1v1H7z"/></svg><span>dust</span></button>
+          <button class="option" id="still" type="button" data-held="false"><svg viewBox="0 0 11 11" aria-hidden="true"><path class="hold" d="M2 1h2v9H2zM7 1h2v9H7z"/><path class="play" d="M2 1h2v1h2v1h2v2h1v1H8v2H6v1H4v1H2z"/></svg><span>Hold</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="work" id="work">
+  <h2>Three things, mostly</h2>
+  <div class="areas">
+    <article>
+      <div class="art" data-scene="shape" data-seed="0"><canvas aria-hidden="true"></canvas></div>
+      <div class="words"><h3>Software</h3>
+      <p>Apps, tools and odd little programs. This is the big one. If I want something to exist and it doesn't, I build it.</p></div>
+    </article>
+    <article>
+      <div class="art" data-scene="visuals"><canvas aria-hidden="true"></canvas></div>
+      <div class="words"><h3>Digital media and design</h3>
+      <p>Graphics, motion, shaders and TouchDesigner. I'm still learning that last one, in public, so expect experiments before masterpieces.</p></div>
+    </article>
+    <article>
+      <div class="art photo"><img src="images/figure-copper-wide.jpg" width="1500" height="1170" loading="lazy" alt="A 3D printed statue of Kali covered in bright copper, sitting on a paper plate outside at night with colored string lights behind it."></div>
+      <div class="words"><h3>3D printing, and then some</h3>
+      <p>More than 1,200 hours of printing so far. The print is usually where it starts. I like finding out what else can be put on it, into it or over it.</p></div>
+    </article>
+  </div>
+</section>
+
+<section class="piece" id="piece">
+  <div class="bench">
+    <div class="bench-photo">
+      <img src="images/figure-4-patina.jpg" width="960" height="1200" loading="lazy" alt="The Kali statue held in a hand, brown copper with blue-green patina in the creases.">
+      <canvas width="960" height="1200" hidden aria-hidden="true"></canvas>
+      <span class="tag" hidden>The goal. Not real yet.</span>
+    </div>
+    <div class="bench-controls">
+      <input type="range" min="0" max="4" step="0.05" value="3" aria-label="Move through the stages of the piece">
+      <div class="steps"></div>
+      <output></output>
+    </div>
+  </div>
+  <div class="bench-words">
+    <h2>On the bench right now</h2>
+    <p>This is the goddess Kali. She started as a plain white print and has been through copper and patina since. Drag the slider to watch it happen.</p>
+    <p>The 3D model is <a href="https://makerworld.com/en/models/1989474-goddess-kali-statue">Goddess Kali statue</a> by <a href="https://makerworld.com/en/@milandesign">Milan Design Studio</a>. The printing, copper and patina are mine.</p>
+    <p>Next up is quartz: one crystal for each hand. They're still in the bag.</p>
+    <div class="pair">
+      <video src="images/figure-turning.mp4" poster="images/figure-turning.jpg" width="640" height="800" muted loop playsinline controls preload="none" aria-label="The patinated statue being turned in the hand. No sound."></video>
+      <img src="images/figure-crystals.jpg" width="880" height="1100" loading="lazy" alt="A clear bag full of small, rough quartz crystals.">
+    </div>
+  </div>
+</section>
+
+<section class="projects">
+  <h2>Projects</h2>
+  <ul id="projects"></ul>
+</section>
+
+<section class="name" id="name">
+  <h2>OK, so, the name</h2>
+  <div class="story">
+    <p>You say it like logarithm.</p>
+    <p>I was watching <cite>Pantheon</cite>, and the shady tech company in it is called Logorhythms. I thought that was such a clever bit of wordplay that I went and made my own.</p>
+    <p>Logic and rhythm. Data goes in, art comes out. The x is where they meet.</p>
+    <p>Also, it just sounded cool.</p>
+    <p>My brain works the same way. It's a highway, and I'm jumping from car to car. Most of it gets away. What stays is years of passion, exploration and regret.</p>
+  </div>
+  <div class="road" id="road" role="group" aria-label="Passing thoughts"></div>
+</section>
+
+<section class="silt" id="sand">
+  <div class="tank"><canvas id="silt" aria-hidden="true"></canvas></div>
+  <div class="options" role="group" aria-label="How the sand is laid">
+    <button class="option" type="button" data-sand="1" aria-pressed="false"><span>Bayer, 1973</span></button>
+    <button class="option" type="button" data-sand="2" aria-pressed="false"><span>Floyd-Steinberg, 1976</span></button>
+    <button class="option" type="button" data-sand="0" aria-pressed="true"><span>Silt, 2026</span></button>
+  </div>
+  <h2>The sand is in the water</h2>
+  <div>
+    <p>The picture above only has dots that are on or off. Dithering is how you fake every shade in between.</p>
+    <p>Bayer's grid is steady, but it's stuck to the glass of your screen. Floyd-Steinberg gets the shades right, but it boils whenever anything moves. So we made a third kind for this site and called it silt. The liquid carries the grains. Each one remembers if it was lit, and passes its mistakes to its neighbors.</p>
+    <p>Stir it and switch between the three.</p>
+  </div>
+</section>
+
+<section class="made" id="made">
+  <h2>Yes, there's AI in here</h2>
+  <div>
+    <p>It's in a lot of what I do, same as the printer. This site's code was built with Claude. I pointed, and I was picky.</p>
+  </div>
+  <figure>
+<pre tabindex="0" role="region" aria-label="Part of the silt, in Blood"><code><em>// Look the grain up where its water came from.</em>
+let from_x = col.to_f32() + gone_x
+let from_y = y.to_f32() + gone_y
+
+<em>// It was lit upstream a moment ago? Then it would</em>
+<em>// rather stay lit. </em><b>habit</b><em> is how much rather.</em>
+let edge = if was_lit { want - <b>habit</b> } else { want + <b>habit</b> }
+let on = v > edge
+
+<em>// Whatever it got wrong goes to the neighbors.</em>
+let wrong = v - (if on { 1.0 } else { 0.0 })</code></pre>
+    <figcaption>The heart of the sand, trimmed a little, in a very new language called Blood. The shapes are black glass in a dark room with three lamps, and every color of light bends through them by a different amount. Move your mouse, scroll or tilt your phone and they turn. <span id="facts"></span></figcaption>
+  </figure>
+</section>
+</main>
+
+<footer id="contact">
+  <h2>Say hello</h2>
+  <a class="mail" href="mailto:Logxrithm@gmail.com">Logxrithm@gmail.com</a>
+  <div class="end"><span>© 2026 Logxrithm, Tucson, Arizona</span><span>Need computer help? <a href="https://mrwizardit.com">Mr. Wizard IT</a></span></div>
+</footer>
+<script type="module" src="js/main.js"></script>
+<script type="module" src="js/piece.js"></script>
+<script type="module" src="js/thoughts.js"></script>
+</body>
+</html>

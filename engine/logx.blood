@@ -1,0 +1,214 @@
+/// The liquid behind logxrithm.com: a small fluid simulation, and the sand it is drawn with.
+///
+/// The picture is a drawing on liquid. Every cell remembers how far its paint has been carried
+/// (`push_x`, `push_y`), and a spring pulls the paint home once the liquid calms down.
+namespace logx
+
+/// Planes in the state buffer, each `w * h` numbers.
+priv const VX: u64 = 0      // speed, in cells per second
+priv const VY: u64 = 1
+priv const PUSH_X: u64 = 2  // how far the paint has moved, in cells
+priv const PUSH_Y: u64 = 3
+priv const PRESS: u64 = 4   // kept between frames, so the solver starts warm
+priv const WORK_A: u64 = 5
+priv const WORK_B: u64 = 6
+pub const PLANES: u64 = 7
+
+/// Reads plane `k` between cells, clamped at the walls.
+@inline
+priv fn read(s: [f32], n: u64, k: u64, w: u64, h: u64, x: f32, y: f32) -> f32 {
+    let cx = std.f32.clamp(x, 0.0, (w - 1).to_f32() - 0.001)
+    let cy = std.f32.clamp(y, 0.0, (h - 1).to_f32() - 0.001)
+    let col = cx.to_u64()
+    let row = cy.to_u64()
+    let fx = cx - col.to_f32()
+    let fy = cy - row.to_f32()
+    let at = n * k + row * w + col
+    let top = s[at] + (s[at + 1] - s[at]) * fx
+    let low = s[at + w] + (s[at + w + 1] - s[at + w]) * fx
+    top + (low - top) * fy
+}
+
+/// Moves planes `k` and `k + 1` along the flow. `carry` adds the journey itself, for the paint.
+priv fn advect(mut s: [f32], w: u64, h: u64, k: u64, dt: f32, keep: f32, carry: f32) {
+    let n = w * h
+    for row in 0..h {
+        for col in 0..w {
+            let i = row * w + col
+            let dx = s[n * VX + i] * dt
+            let dy = s[n * VY + i] * dt
+            let x = col.to_f32() - dx
+            let y = row.to_f32() - dy
+            let a = read(s, n, k, w, h, x, y)
+            let b = read(s, n, k + 1, w, h, x, y)
+            s[n * WORK_A + i] = (a - dx * carry) * keep
+            s[n * WORK_B + i] = (b - dy * carry) * keep
+        }
+    }
+    for i in 0..n {
+        s[n * k + i] = s[n * WORK_A + i]
+        s[n * (k + 1) + i] = s[n * WORK_B + i]
+    }
+}
+
+/// Feeds small whirls back in. Without it the coarse grid smooths them away.
+priv fn swirl(mut s: [f32], w: u64, h: u64, amount: f32) {
+    let n = w * h
+    for row in 1..h - 1 {
+        for col in 1..w - 1 {
+            let i = row * w + col
+            s[n * WORK_A + i] = 0.5 * (s[n * VY + i + 1] - s[n * VY + i - 1] - s[n * VX + i + w] + s[n * VX + i - w])
+        }
+    }
+    for row in 2..h - 2 {
+        for col in 2..w - 2 {
+            let i = row * w + col
+            let gx = s[n * WORK_A + i + 1].abs() - s[n * WORK_A + i - 1].abs()
+            let gy = s[n * WORK_A + i + w].abs() - s[n * WORK_A + i - w].abs()
+            let len = std.f32.sqrt(gx * gx + gy * gy) + 0.0001
+            // Weak whirls get less help than strong ones. Otherwise the liquid would never come to rest.
+            let spin = s[n * WORK_A + i]
+            let c = spin * std.num.min(spin.abs() * 0.5, 1.0) * amount / len
+            s[n * VX + i] += gy * c
+            s[n * VY + i] -= gx * c
+        }
+    }
+}
+
+/// Liquid can't be squeezed: find the pressure that cancels any squeezing, then apply it.
+priv fn settle(mut s: [f32], w: u64, h: u64, rounds: u64) {
+    let n = w * h
+    for row in 1..h - 1 {
+        for col in 1..w - 1 {
+            let i = row * w + col
+            s[n * WORK_A + i] = 0.5 * (s[n * VX + i + 1] - s[n * VX + i - 1] + s[n * VY + i + w] - s[n * VY + i - w])
+        }
+    }
+    let p = n * PRESS
+    for _ in 0..rounds {
+        for row in 1..h - 1 {
+            for col in 1..w - 1 {
+                let i = row * w + col
+                let want = (s[p + i - 1] + s[p + i + 1] + s[p + i - w] + s[p + i + w] - s[n * WORK_A + i]) * 0.25
+                s[p + i] += (want - s[p + i]) * 1.6
+            }
+        }
+    }
+    for row in 1..h - 1 {
+        for col in 1..w - 1 {
+            let i = row * w + col
+            s[n * VX + i] -= 0.5 * (s[p + i + 1] - s[p + i - 1])
+            s[n * VY + i] -= 0.5 * (s[p + i + w] - s[p + i - w])
+        }
+    }
+    for col in 0..w {
+        for i in [col, (h - 1) * w + col] { s[n * VX + i] = 0.0; s[n * VY + i] = 0.0 }
+    }
+    for row in 0..h {
+        for i in [row * w, row * w + w - 1] { s[n * VX + i] = 0.0; s[n * VY + i] = 0.0 }
+    }
+}
+
+/// One frame. `home` is how hard the paint is pulled back, per second.
+pub fn flow(mut s: [f32], mut out: [f32], w: u64, h: u64, dt: f32, home: f32) {
+    if w < 8 || h < 8 || s.len() != w * h * PLANES || out.len() != w * h * 4 { return }
+    let n = w * h
+    swirl(mut s, w, h, 5.0 * dt)
+    settle(mut s, w, h, 14)
+    advect(mut s, w, h, VX, dt, 1.0 / (1.0 + 0.55 * dt), 0.0)
+    advect(mut s, w, h, PUSH_X, dt, 1.0 / (1.0 + home * dt), 1.0)
+    for i in 0..n {
+        out[i * 4] = s[n * PUSH_X + i]
+        out[i * 4 + 1] = s[n * PUSH_Y + i]
+        out[i * 4 + 2] = s[n * VX + i]
+        out[i * 4 + 3] = s[n * VY + i]
+    }
+}
+
+/// A finger in the liquid: pushes everything near (x, y).
+pub fn stir(mut s: [f32], w: u64, h: u64, x: f32, y: f32, fx: f32, fy: f32, size: f32) {
+    if s.len() != w * h * PLANES || size <= 0.0 { return }
+    let n = w * h
+    for row in 0..h {
+        for col in 0..w {
+            let dx = (col.to_f32() - x) / size
+            let dy = (row.to_f32() - y) / size
+            let near = 1.0 - (dx * dx + dy * dy)
+            if near > 0.0 {
+                let i = row * w + col
+                s[n * VX + i] += fx * near * near
+                s[n * VY + i] += fy * near * near
+            }
+        }
+    }
+}
+
+/// Blue noise: the most evenly scattered way to switch on a square of dots, one at a time.
+/// Always fill the emptiest gap next, where nearby dots count for more. It looks like sand.
+pub fn sand(mut out: [u8], mut crowd: [f32], side: u64) {
+    let n = side * side
+    if side < 4 || out.len() != n || crowd.len() != n * 2 { return }
+    for y in 0..side {
+        for x in 0..side {
+            let ax = std.num.min(x, side - x).to_f32()
+            let ay = std.num.min(y, side - y).to_f32()
+            let d = (ax * ax + ay * ay) / 4.2
+            // A bell curve, near enough: (1 - d/16)^16.
+            let e = std.f32.clamp(1.0 - d / 16.0, 0.0, 1.0)
+            let e2 = e * e
+            let e4 = e2 * e2
+            let e8 = e4 * e4
+            crowd[n + y * side + x] = e8 * e8
+            crowd[y * side + x] = ((x * 7 + y * 13 + x * y * 5) % 31).to_f32() * 0.00001
+        }
+    }
+    for turn in 0..n {
+        let best = 0u64
+        let least = 1000000.0f32
+        for i in 0..n { if crowd[i] < least { least = crowd[i]; best = i } }
+        out[best] = (turn * 256 / n).to_u8()
+        let bx = best % side
+        let by = best / side
+        for y in 0..side {
+            let ry = (y + side - by) % side
+            for x in 0..side {
+                let rx = (x + side - bx) % side
+                crowd[y * side + x] += crowd[n + ry * side + rx]
+            }
+        }
+        crowd[best] += 1000000.0
+    }
+}
+
+@export("logx_flow")
+pub fn logx_flow(mut s: [f32], mut out: [f32], w: u32, h: u32, dt: f32, home: f32) {
+    flow(mut s, mut out, w.to_u64(), h.to_u64(), dt, home)
+}
+
+@export("logx_stir")
+pub fn logx_stir(mut s: [f32], w: u32, h: u32, x: f32, y: f32, fx: f32, fy: f32, size: f32) {
+    stir(mut s, w.to_u64(), h.to_u64(), x, y, fx, fy, size)
+}
+
+@export("logx_sand")
+pub fn logx_sand(mut out: [u8], mut crowd: [f32], side: u32) { sand(mut out, mut crowd, side.to_u64()) }
+
+/// Keeps every export in the build.
+@export("logx_root")
+pub fn root(flag: u32) -> u32 {
+    if flag == 1 {
+        let s = Vec.filled<f32>(64 * PLANES, 0.0)
+        let out = Vec.filled<f32>(256, 0.0)
+        let dots = Vec.filled<u8>(16, 0u8)
+        let crowd = Vec.filled<f32>(32, 0.0)
+        logx_stir(mut s, 8u32, 8u32, 4.0, 4.0, 1.0, 0.0, 3.0)
+        logx_flow(mut s, mut out, 8u32, 8u32, 0.016, 1.0)
+        logx_sand(mut dots, mut crowd, 4u32)
+        let picture = Vec.filled<u8>(256, 0u8)
+        let was = Vec.filled<u8>(64, 0u8)
+        let now = Vec.filled<u8>(64, 0u8)
+        let spill = Vec.filled<f32>(60, 0.0)
+        silt.logx_silt(mut picture, was, mut now, mut spill, dots, out, 8u32, 8u32, 0u32, 0u32, 0.5, 1.0, 0.016, 0u32, 2u32)
+    }
+    flag
+}

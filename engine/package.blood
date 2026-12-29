@@ -1,0 +1,8 @@
+/// The drawing engine behind logxrithm.com. No host access, no unsafe code: numbers in, pixels out.
+Package {
+    name: "logx"
+    src: "."
+    entry: "logx.root"
+    caps: []
+    ffi: Ffi { symbols: ["logx_*"] }
+}

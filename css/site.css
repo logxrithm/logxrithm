@@ -1,0 +1,160 @@
+/* Colors and type come straight from the brand brief. Change them here, once. */
+@font-face{font-family:"Space Grotesk";src:url(../fonts/space-grotesk-latin-wght-normal.woff2) format("woff2");font-weight:300 700;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(../fonts/jetbrains-mono-latin-wght-normal.woff2) format("woff2");font-weight:100 800;font-display:swap}
+:root{
+  color-scheme:dark;
+  --obsidian:#0a0a0c; --slate:#0d0e12; --paper:#f2f0ec;
+  --titanium:#6e737d; --titanium-dark:#42454d; --titanium-light:#d0d4db;
+  --halo:linear-gradient(115deg,#fff 0 16%,#ffe58a 24%,#4fe08a 31%,#35b4ff 38%,#6a3dff 46%,#d15cff 52%,#ff7a6b 57%,#fff 64% 78%,#ffe58a 85%,#4fe08a 91%,#35b4ff);
+  --gutter:max(5vw,16px);
+}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{margin:0;background:var(--obsidian);color:var(--paper);font:17px/1.6 "Space Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:700;line-height:1.05;letter-spacing:-.03em;margin:0;text-wrap:balance}
+h2{font-size:clamp(34px,5vw,60px)}
+h3{font-size:clamp(26px,2.6vw,34px)}
+p{margin:0;max-width:62ch;text-wrap:pretty}
+a{color:inherit;text-decoration-color:var(--titanium-light);text-decoration-thickness:2px;text-underline-offset:5px}
+a:hover{color:var(--paper)}
+:focus-visible{outline:2px solid var(--paper);outline-offset:4px}
+canvas{display:block;image-rendering:pixelated}
+.no-light .hero{background:url(../still.jpg) center/cover}
+.no-light .art,.no-light .mixer{display:none}
+button,.file{font:inherit;font-size:16px;color:var(--paper);background:var(--obsidian);border:1px solid var(--titanium);min-height:44px;padding:0 18px;display:inline-flex;align-items:center;cursor:pointer}
+button:hover,.file:hover{border-color:var(--titanium-light)}
+.file:focus-within{outline:2px solid var(--paper);outline-offset:4px}
+.file input{position:absolute;width:1px;height:1px;opacity:0}
+[hidden]{display:none!important}
+.skip{position:absolute;left:-999px}
+.skip:focus{left:16px;top:16px;z-index:9;background:var(--obsidian);padding:12px}
+
+/* First screen */
+.hero{position:relative;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;padding:22px var(--gutter) 34px}
+.hero>canvas{position:absolute;inset:0 auto auto 0}
+.hero>:not(canvas){position:relative;z-index:2}
+nav{display:flex;flex-wrap:wrap;gap:4px clamp(14px,2vw,28px)}
+nav a{text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+/* A dark halo keeps the words readable over bright glass. On black you can't see it. */
+nav a,.under{text-shadow:0 0 1px var(--obsidian),0 0 2px var(--obsidian),0 0 2px var(--obsidian),0 0 4px var(--obsidian),0 0 4px var(--obsidian),0 0 8px var(--obsidian),0 0 14px var(--obsidian)}
+.hero .option svg{filter:drop-shadow(0 0 2px var(--obsidian)) drop-shadow(0 0 4px var(--obsidian))}
+.mark{margin-right:4px;filter:drop-shadow(0 0 5px var(--obsidian)) drop-shadow(0 0 2px var(--obsidian))}
+.mark img{display:block}
+.wordmark{font-size:clamp(56px,17.4vw,300px);line-height:.8;letter-spacing:-.065em;margin-left:-.05em;white-space:nowrap}
+.wordmark i{font-style:normal;color:transparent;background:var(--halo) 50% 50%/320% 320%;-webkit-background-clip:text;background-clip:text}
+@media(forced-colors:active){.wordmark i{color:inherit;background:none}}
+.under{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:22px 6vw;align-items:end;margin-top:clamp(22px,3.4vw,46px)}
+.under>p{font-size:clamp(19px,1.8vw,24px);line-height:1.4;max-width:30ch}
+.mixer>label{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;font-weight:600}
+.mixer output{display:block;text-align:center;color:var(--titanium-light);min-height:1.6em;margin-top:4px}
+/* Four things to do to the glass, hung under the slider. The icons are drawn in dots too. */
+.options{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin-top:12px}
+.option{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;gap:9px;min-height:68px;padding:10px 4px;border:0;background:none;color:var(--titanium-light);line-height:1.1;text-align:center}
+.option svg{width:22px;height:22px;fill:currentColor;shape-rendering:crispEdges}
+.option::after{content:"";position:absolute;left:22%;right:22%;bottom:0;height:2px;background:var(--halo);transform:scaleX(0);transition:transform .25s}
+.option:hover,.option[aria-pressed=true]{color:var(--paper)}
+.option:hover::after,.option[aria-pressed=true]::after,.option:focus-within::after{transform:scaleX(1)}
+.option input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.option:focus-visible,.option:has(:focus-visible){outline:2px solid var(--paper);outline-offset:-2px}
+#grain path,#still path{display:none}
+#grain[data-size="0"] .s0,#grain[data-size="1"] .s1,#grain[data-size="2"] .s2,#still[data-held=false] .hold,#still[data-held=true] .play{display:inline}
+#grain span{text-transform:capitalize}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:44px;margin:0;background:none;cursor:grab}
+input[type=range]:active{cursor:grabbing}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:linear-gradient(90deg,#ff7d95,#ffc27a,#f7f08d,#86f5b0,#7fd9ff,#a79bff,#f09bff)}
+input[type=range]::-moz-range-track{height:2px;background:linear-gradient(90deg,#ff7d95,#ffc27a,#f7f08d,#86f5b0,#7fd9ff,#a79bff,#f09bff)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;margin-top:-16px;border:0;border-radius:0;background:var(--obsidian) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3ClinearGradient id='o' gradientUnits='userSpaceOnUse' x1='6' y1='6' x2='28' y2='28'%3E%3Cstop stop-color='%23ffb3c7'/%3E%3Cstop offset='.5' stop-color='%23ffffff'/%3E%3Cstop offset='1' stop-color='%2399e2ff'/%3E%3C/linearGradient%3E%3Cpath d='M7 7 27 27M27 7 7 27' stroke='url(%23o)' stroke-width='6'/%3E%3C/svg%3E")}
+input[type=range]::-moz-range-thumb{width:34px;height:34px;border:0;border-radius:0;background:var(--obsidian) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3ClinearGradient id='o' gradientUnits='userSpaceOnUse' x1='6' y1='6' x2='28' y2='28'%3E%3Cstop stop-color='%23ffb3c7'/%3E%3Cstop offset='.5' stop-color='%23ffffff'/%3E%3Cstop offset='1' stop-color='%2399e2ff'/%3E%3C/linearGradient%3E%3Cpath d='M7 7 27 27M27 7 7 27' stroke='url(%23o)' stroke-width='6'/%3E%3C/svg%3E")}
+
+/* Work */
+section{padding:clamp(64px,9vw,140px) var(--gutter)}
+.work{padding-inline:0;padding-bottom:0}
+.work h2{padding-inline:var(--gutter);margin-bottom:clamp(32px,5vw,72px)}
+.areas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.areas article:first-child{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:center}
+.art{position:relative;height:clamp(280px,38vw,560px);overflow:hidden;background:var(--obsidian)}
+.areas .words{padding:26px var(--gutter) clamp(48px,6vw,90px)}
+.areas article:first-child .words{padding-block:32px}
+.areas article:first-child h3{font-size:clamp(34px,5vw,68px)}
+.areas article:first-child p{font-size:clamp(18px,1.6vw,22px)}
+.areas p{margin-top:12px;color:var(--titanium-light)}
+
+/* The piece on the bench. Photos and stages are in js/piece.js */
+.photo img{width:100%;height:100%;object-fit:cover;display:block}
+.piece{background:var(--slate);display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:44px 6vw;align-items:center}
+.bench{width:100%;max-width:calc((100vh - 190px)*.8);min-width:min(100%,420px);justify-self:center}
+.bench-photo{position:relative;aspect-ratio:4/5;overflow:hidden}
+.bench-photo>img,.bench-photo>canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:auto}
+.steps{display:flex;justify-content:space-between}
+.steps button{border:0;background:none;padding:0;min-width:44px;justify-content:center;color:var(--titanium-light)}
+.steps button:first-child{justify-content:flex-start}
+.steps button:last-child{justify-content:flex-end}
+.steps button:hover{color:var(--titanium-light)}
+.steps button[aria-pressed=true]{color:var(--paper);font-weight:600;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
+.bench output{display:block;min-height:3.2em;margin-top:4px}
+.bench-words p{margin-top:20px;font-size:clamp(18px,1.5vw,21px)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:32px}
+.pair>*{width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;display:block}
+
+/* Projects. The words come from js/projects.js */
+.projects h2{margin-bottom:clamp(28px,4vw,56px)}
+.projects ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(36px,4vw,64px) clamp(18px,2.4vw,36px)}
+.projects .art{height:auto;aspect-ratio:4/3;margin-bottom:18px}
+.projects .art img{width:100%;height:100%;object-fit:cover;display:block}
+.projects h3{font-size:24px}
+.projects p{margin-top:8px;color:var(--titanium-light)}
+.projects .kind{margin-top:6px;color:var(--titanium-light)}
+.tag{position:absolute;left:12px;top:12px;background:var(--paper);color:var(--obsidian);font-weight:600;font-size:15px;line-height:1;padding:8px 10px}
+
+/* The name, and the thoughts driving past. They live in js/thoughts.js */
+.name{padding-bottom:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:32px 6vw}
+.story p{font-size:clamp(20px,2vw,28px);line-height:1.45;max-width:34ch}
+.story p+p{margin-top:.9em}
+.road{grid-column:1/-1;margin:clamp(32px,5vw,72px) calc(var(--gutter)*-1) 0;overflow:clip;font-size:clamp(20px,2.3vw,32px)}
+.lane{position:relative;height:1.9em}
+.lane button{position:absolute;left:0;top:0;height:100%;font:inherit;letter-spacing:-.01em;white-space:nowrap;border:0;background:none;padding:0 .3em;color:#8b909b;transition:color .3s;
+  -webkit-mask:radial-gradient(circle,#000 var(--dot,3px),transparent var(--dot,3px)) 0 0/4px 4px;mask:radial-gradient(circle,#000 var(--dot,3px),transparent var(--dot,3px)) 0 0/4px 4px}
+.lane:nth-child(even) button{color:#7d828e}
+.lane button:hover,.lane button.caught{color:var(--paper)}
+.lane button:focus-visible{outline-offset:-4px}
+.lane button.caught{max-width:calc(100vw - 24px)}
+
+/* The sand */
+.silt{padding-top:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:0 6vw}
+.tank{grid-column:1/-1;margin-inline:calc(var(--gutter)*-1);height:clamp(260px,40vw,600px);overflow:hidden;touch-action:pan-y}
+.silt .options{grid-column:1/-1;width:min(100%,760px);margin:10px auto clamp(44px,6vw,84px)}
+.silt .option{min-height:52px}
+.silt p{font-size:clamp(18px,1.5vw,21px)}
+.silt p+p{margin-top:1.1em}
+.no-light #sand,.no-blood #sand{display:none}
+
+/* How it's made */
+.made{background:var(--slate);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:44px 6vw}
+.made h2{grid-column:1/-1}
+.made p{font-size:clamp(18px,1.5vw,21px)}
+.made p+p{margin-top:1.1em}
+figure{margin:0}
+pre{margin:0;overflow-x:auto;background:var(--obsidian);padding:24px;font:14px/1.7 "JetBrains Mono",ui-monospace,monospace;color:var(--titanium-light);tab-size:2}
+pre b{color:var(--paper);font-weight:600}
+pre em{font-style:normal;color:#9298a3}
+figcaption{margin-top:14px;color:var(--titanium-light);max-width:62ch}
+
+footer{padding:clamp(64px,9vw,130px) var(--gutter) 36px}
+footer .mail{display:inline-block;font-size:clamp(23px,5.4vw,84px);font-weight:700;letter-spacing:-.045em;line-height:1.1;margin:18px 0 clamp(40px,6vw,80px);text-decoration-thickness:.05em;text-underline-offset:.14em}
+.end{display:flex;flex-wrap:wrap;gap:12px 40px;justify-content:space-between;color:var(--titanium-light)}
+
+@media(max-width:820px){
+  .silt{row-gap:28px}.silt .options{margin-bottom:12px}
+  .under,.name,.made,.piece,.silt{grid-template-columns:minmax(0,1fr)}
+  .areas,.areas article:first-child{grid-template-columns:minmax(0,1fr)}
+  .areas .art{height:78vw}
+  .areas .words,.areas article:first-child .words{padding-block:26px 56px}
+  .projects ul{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:560px){.lane button.caught{white-space:normal;font-size:19px;line-height:1.15;text-align:left}.projects ul{grid-template-columns:minmax(0,1fr)}}
+/* Small or zoomed-in screens get a little shade behind the menu, or behind everything if it's very short */
+@media(max-width:820px){.hero::before{content:"";position:absolute;inset:0 0 auto;height:150px;z-index:1;pointer-events:none;background:linear-gradient(#0a0a0ccc,#0a0a0cb3 45%,transparent)}}
+@media(max-height:520px){.hero::before{content:"";position:absolute;inset:0;height:auto;z-index:1;pointer-events:none;background:#0a0a0c99}}
+@media(max-width:480px){nav{font-size:15px;column-gap:11px}.mark{margin:0}.mark img{width:36px;height:36px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+

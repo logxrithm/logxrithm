@@ -1,0 +1,43 @@
+namespace silt
+
+priv fn draw(shade: u8, x: f32, classic: u64) -> f32 {
+    let w: u64 = 64
+    let pixels = Vec.filled<u8>(w * w * 4, shade)
+    let was = Vec.filled<u8>(w * w, 0u8)
+    let now = Vec.filled<u8>(w * w, 0u8)
+    let spill = Vec.filled<f32>((w + 2) * 6, 0.0)
+    let dots = Vec.filled<u8>(4096, 0u8)
+    for i in 0..4096u64 { dots[i] = (i * 157 % 256).to_u8() }
+    let flow = Vec.filled<f32>(4, 0.0)
+    sift(mut pixels, was, mut now, mut spill, dots, flow, w, w, 0, 0, x, 1.0, 0.016, classic, 2)
+    let lit = 0u64
+    for v in now { lit += v.to_u64() % 4 }
+    lit.to_f32() / (w * w).to_f32()
+}
+
+test "half the light means half the grains" {
+    // 188 on a screen is half as much light as 255.
+    for classic in [0u64, 1, 2] { assert (draw(188u8, 1.0, classic) - 0.5).abs() < 0.03 }
+    assert draw(0u8, 1.0, 0) == 0.0
+    assert draw(255u8, 1.0, 0) > 0.98
+}
+
+test "a grain that hasn't been told otherwise stays as it was" {
+    let w: u64 = 48
+    let was = Vec.filled<u8>(w * w, 0u8)
+    let now = Vec.filled<u8>(w * w, 0u8)
+    let spill = Vec.filled<f32>((w + 2) * 6, 0.0)
+    let dots = Vec.filled<u8>(4096, 0u8)
+    for i in 0..4096u64 { dots[i] = (i * 157 % 256).to_u8() }
+    let flow = Vec.filled<f32>(4, 0.0)
+    let changed = 0u64
+    for turn in 0..30u64 {
+        let pixels = Vec.filled<u8>(w * w * 4, if turn % 2 == 0 { 120u8 } else { 121u8 })
+        sift(mut pixels, was, mut now, mut spill, dots, flow, w, w, 0, 0, 1.0, 1.0, 0.016, 0, 2)
+        for i in 0..w * w {
+            if turn > 20 && now[i] != was[i] { changed += 1 }
+            was[i] = now[i]
+        }
+    }
+    assert changed < w * w / 10
+}
