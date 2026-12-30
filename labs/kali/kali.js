@@ -1,19 +1,20 @@
-// The piece on the bench. Drag the slider and each photo dissolves into the next, one dot at a time.
-// To feature another piece, change the photos here and the words in index.html.
+// Kali. Drag the slider and each photo dissolves into the next, one dot at a time.
+// On the Labs shelf there's no slider, so she works her way from print to patina by herself.
 // Every photo is 960 x 1200, with the subject at about the same size and height.
 
 const stages = [
-  { name: 'Printed', photo: 'images/figure-1-printed.jpg', says: 'Fresh off the printer, still wearing its supports.' },
-  { name: 'Cleaned', photo: 'images/figure-2-cleaned.jpg', says: 'Supports off. All six arms made it.' },
-  { name: 'Copper', photo: 'images/figure-3-copper.jpg', says: 'Copper on, photographed outside at night.' },
-  { name: 'Patina', photo: 'images/figure-4-patina.jpg', says: 'Patina on. This is where it is today.' },
-  { name: 'Goal', photo: 'images/figure-goal-not-real.jpg', says: 'The plan: a quartz crystal in every hand. This picture is a rendition, not a photo.', goal: true },
+  { name: 'Printed', photo: '../../images/figure-1-printed.jpg', says: 'Fresh off the printer, still wearing its supports.' },
+  { name: 'Cleaned', photo: '../../images/figure-2-cleaned.jpg', says: 'Supports off. All six arms made it.' },
+  { name: 'Copper', photo: '../../images/figure-3-copper.jpg', says: 'Real copper, photographed outside at night.' },
+  { name: 'Patina', photo: '../../images/figure-4-patina.jpg', says: 'Salt, vinegar and one night. This is where she is today.' },
+  { name: 'Goal', photo: '../../images/figure-goal-not-real.jpg', says: 'The plan: a quartz crystal in every hand. This picture is a rendition, not a photo.', goal: true },
 ];
 const DOT = 2, W = 960 / DOT, H = 1200 / DOT;
 
-const box = document.getElementById('piece');
-const canvas = box.querySelector('canvas'), slider = box.querySelector('input'), says = box.querySelector('output');
-const steps = box.querySelector('.steps'), tag = box.querySelector('.tag');
+const box = document.getElementById('kali'), tile = !box.querySelector('input'), spare = document.createElement('div');
+if (tile) spare.innerHTML = '<input type="range" min="0" max="4" step="0.01" value="3"><output></output><div class="steps"></div><i class="tag"></i>';
+const find = (what) => box.querySelector(what) ?? spare.querySelector(what);
+const canvas = find('canvas'), slider = find('input'), says = find('output'), steps = find('.steps'), tag = find('.tag');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const show = canvas.getContext('2d');
 
@@ -74,16 +75,28 @@ draw();
 new IntersectionObserver((seen, eye) => {
   if (!seen.some((e) => e.isIntersecting)) return;
   eye.disconnect();
-  Promise.all(stages.map(async (s) => { const p = new Image(); p.src = s.photo; await p.decode(); return p; }))
-    .then((all) => { pictures = all; canvas.hidden = false; draw(); })
-    .catch(() => { box.querySelector('.bench-controls').hidden = true; tag.hidden = true; });
+  Promise.all(stages.map(async (s) => { const p = new Image(); p.src = new URL(s.photo, import.meta.url); await p.decode(); return p; }))
+    .then((all) => { pictures = all; canvas.hidden = false; draw(); if (tile) wander(); })
+    .catch(() => { if (!tile) find('.bench-controls').hidden = true; tag.hidden = true; });
 }, { rootMargin: '800px' }).observe(box);
 
+// Print, copper, patina, and round again. The goal isn't real yet, so it stays off the shelf.
+function wander() {
+  let there = false, at = 3;
+  new IntersectionObserver(([v]) => { there = v.isIntersecting; }).observe(box);
+  if (!calm.matches) setInterval(() => {
+    if (!there || document.hidden) return;
+    go(at = at === 3 ? 0 : at + 1);   // then she rewinds
+  }, 2600);
+}
+
 const clip = box.querySelector('video');
-let paused = false, ours = false;
-clip.addEventListener('pause', () => { if (!ours) paused = true; ours = false; });
-clip.addEventListener('play', () => { paused = false; });
-new IntersectionObserver(([e]) => {
-  if (e.isIntersecting) { if (!calm.matches && !paused) clip.play().catch(() => {}); }
-  else if (!clip.paused) { ours = true; clip.pause(); }
-}, { threshold: 0.4 }).observe(clip);
+if (clip) {
+  let paused = false, ours = false;
+  clip.addEventListener('pause', () => { if (!ours) paused = true; ours = false; });
+  clip.addEventListener('play', () => { paused = false; });
+  new IntersectionObserver(([e]) => {
+    if (e.isIntersecting) { if (!calm.matches && !paused) clip.play().catch(() => {}); }
+    else if (!clip.paused) { ours = true; clip.pause(); }
+  }, { threshold: 0.4 }).observe(clip);
+}

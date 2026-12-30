@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Logxrithm</title>
-<meta name="claude:search" content="Home page of Logxrithm, a creative studio site about logic and rhythm. Black glass with rainbow edges, as a spiral, river stones, rings, crystals, bubbles or a disco ball, fills the first screen. Visitors stir it, drag an x between grid and flow, or put their own photo through it. The pattern is different on every visit. A slider takes a 3D printed Kali statue from white print to copper to patina. Dark page, full-spectrum iridescent glass, fine dithered grain. Portfolio, fluid toy, maker website.">
+<meta name="claude:search" content="Home page of Logxrithm, a creative studio site about logic and rhythm. Black glass with rainbow edges, as a spiral, river stones, rings, crystals, bubbles or a disco ball, fills the first screen. Visitors stir it, drag an x between grid and flow, or put their own photo through it. The pattern is different on every visit. Dark page, full-spectrum iridescent glass, fine dithered grain. Portfolio, fluid toy, maker website.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Logic × rhythm. Software, digital media and 3D prints by Eli in Tucson, Arizona.">
 <meta name="theme-color" content="#0a0a0c">
@@ -24,7 +24,6 @@
     <a href="#work">Work</a>
     <a href="labs/">Labs</a>
     <a href="#name">The name</a>
-    <a href="#made">How it's made</a>
     <a href="#contact">Contact</a>
   </nav>
   <div>
@@ -65,33 +64,8 @@
     <article>
       <div class="art photo"><img src="images/figure-copper-wide.jpg" width="1500" height="1170" loading="lazy" alt="A 3D printed statue of Kali covered in bright copper, sitting on a paper plate outside at night with colored string lights behind it."></div>
       <div class="words"><h3>3D printing, and then some</h3>
-      <p>More than 1,200 hours of printing so far. The print is usually where it starts. I like finding out what else can be put on it, into it or over it.</p></div>
+      <p>More than 1,200 hours of printing so far. The print is usually where it starts. I like finding out what else can be put on it, into it or over it. <a href="labs/kali/">Kali got copper.</a></p></div>
     </article>
-  </div>
-</section>
-
-<section class="piece" id="piece">
-  <div class="bench">
-    <div class="bench-photo">
-      <img src="images/figure-4-patina.jpg" width="960" height="1200" loading="lazy" alt="The Kali statue held in a hand, brown copper with blue-green patina in the creases.">
-      <canvas width="960" height="1200" hidden aria-hidden="true"></canvas>
-      <span class="tag" hidden>The goal. Not real yet.</span>
-    </div>
-    <div class="bench-controls">
-      <input type="range" min="0" max="4" step="0.05" value="3" aria-label="Move through the stages of the piece">
-      <div class="steps"></div>
-      <output></output>
-    </div>
-  </div>
-  <div class="bench-words">
-    <h2>On the bench right now</h2>
-    <p>This is the goddess Kali. She started as a plain white print and has been through copper and patina since. Drag the slider to watch it happen.</p>
-    <p>The 3D model is <a href="https://makerworld.com/en/models/1989474-goddess-kali-statue">Goddess Kali statue</a> by <a href="https://makerworld.com/en/@milandesign">Milan Design Studio</a>. The printing, copper and patina are mine.</p>
-    <p>Next up is quartz: one crystal for each hand. They're still in the bag.</p>
-    <div class="pair">
-      <video src="images/figure-turning.mp4" poster="images/figure-turning.jpg" width="640" height="800" muted loop playsinline controls preload="none" aria-label="The patinated statue being turned in the hand. No sound."></video>
-      <img src="images/figure-crystals.jpg" width="880" height="1100" loading="lazy" alt="A clear bag full of small, rough quartz crystals.">
-    </div>
   </div>
 </section>
 
@@ -111,6 +85,10 @@
     <p>Logic and Rhythm, Logxrithm. Data goes in, rhythmic beauty comes out. The x is where the magic happens.</p>
     <p>My brain works the same way. It's a highway of chaos, and I'm jumping from thought to thought like it's Frogger. Most get away, but what stays is what you get: a whole lot of me.</p>
   </div>
+  <div class="ai">
+    <h3>Yes, there's AI in here</h3>
+    <p>It's in a lot of what I do, same as the printer. This site's code was built with Claude. I pointed, and I was picky.</p>
+  </div>
   <div class="road" id="road" role="group" aria-label="Passing thoughts"></div>
 </section>
 
@@ -121,18 +99,11 @@
     <button class="option" type="button" data-sand="2" aria-pressed="false"><span>Floyd-Steinberg, 1976</span></button>
     <button class="option" type="button" data-sand="0" aria-pressed="true"><span>Silt, 2026</span></button>
   </div>
-  <h2>The sand is in the water</h2>
   <div>
+    <h2>The sand is in the water</h2>
     <p>The picture above only has dots that are on or off. Dithering is how you fake every shade in between.</p>
     <p>Bayer's grid is steady, but it's stuck to the glass of your screen. Floyd-Steinberg gets the shades right, but it boils whenever anything moves. So we made a third kind for this site and called it silt. The liquid carries the grains. Each one remembers if it was lit, and passes its mistakes to its neighbors.</p>
     <p>Stir it and switch between the three.</p>
-  </div>
-</section>
-
-<section class="made" id="made">
-  <h2>Yes, there's AI in here</h2>
-  <div>
-    <p>It's in a lot of what I do, same as the printer. This site's code was built with Claude. I pointed, and I was picky.</p>
   </div>
   <figure>
 <pre tabindex="0" role="region" aria-label="Part of the silt, in Blood"><code><em>// Look the grain up where its water came from.</em>
@@ -157,7 +128,6 @@ let wrong = v - (if on { 1.0 } else { 0.0 })</code></pre>
   <div class="end"><span>© 2026 Logxrithm, Tucson, Arizona</span><span>Need computer help? <a href="https://mrwizardit.com">Mr. Wizard IT</a></span></div>
 </footer>
 <script type="module" src="js/main.js"></script>
-<script type="module" src="js/piece.js"></script>
 <script type="module" src="js/thoughts.js"></script>
 </body>
 </html>

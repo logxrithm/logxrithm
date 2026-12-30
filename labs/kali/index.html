@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kali, an electroformed 3D print by Logxrithm</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="A 3D printed statue with real copper grown on it by electroforming, then aged with salt and vinegar. How it was done, and what went wrong.">
+<meta name="theme-color" content="#0a0a0c">
+<meta property="og:title" content="Kali, an electroformed 3D print by Logxrithm">
+<meta property="og:description" content="A 3D printed statue with real copper grown on it by electroforming, then aged with salt and vinegar. How it was done, and what went wrong.">
+<meta property="og:image" content="https://logxrithm.com/labs/kali/still.jpg">
+<link rel="icon" href="../../favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="stylesheet" href="../../css/site.css">
+<link rel="stylesheet" href="../labs.css">
+</head>
+<body>
+<header class="bar">
+  <a class="mark" href="../../" aria-label="Logxrithm, home"><img src="../../mark.png" alt="" width="44" height="44"></a>
+  <nav aria-label="Main">
+    <a href="../">Labs</a>
+    <a href="../../#work">Work</a>
+    <a href="../../#contact">Contact</a>
+  </nav>
+</header>
+
+<main>
+<section class="piece" id="kali">
+  <div class="bench">
+    <div class="bench-photo">
+      <img src="../../images/figure-4-patina.jpg" width="960" height="1200" alt="The Kali statue held in a hand, brown copper with blue-green patina in the creases.">
+      <canvas width="960" height="1200" hidden aria-hidden="true"></canvas>
+      <span class="tag" hidden>The goal. Not real yet.</span>
+    </div>
+    <div class="bench-controls">
+      <input type="range" min="0" max="4" step="0.05" value="3" aria-label="Move through the stages of the piece">
+      <div class="steps"></div>
+      <output></output>
+    </div>
+  </div>
+  <div class="bench-words">
+    <p class="kind">Physical media</p>
+    <h1>Kali</h1>
+    <p>The goddess Kali, still on my bench. She started as a plain white print. The copper is real, grown on with electricity, and the patina is salt, vinegar and one night. Drag the slider to watch it happen.</p>
+    <p>The 3D model is <a href="https://makerworld.com/en/models/1989474-goddess-kali-statue">Goddess Kali statue</a> by <a href="https://makerworld.com/en/@milandesign">Milan Design Studio</a>. The printing, copper and patina are mine.</p>
+    <p>Next up is quartz: one crystal for each hand. They're still in the bag.</p>
+    <div class="pair">
+      <video src="../../images/figure-turning.mp4" poster="../../images/figure-turning.jpg" width="640" height="800" muted loop playsinline controls preload="none" aria-label="The patinated statue being turned in the hand. No sound."></video>
+      <img src="../../images/figure-crystals.jpg" width="880" height="1100" loading="lazy" alt="A clear bag full of small, rough quartz crystals.">
+    </div>
+  </div>
+</section>
+
+<section class="told-by">
+  <h2>How she got her copper</h2>
+  <ol>
+    <li>
+      <h3>Make plastic act like metal</h3>
+      <p>Copper won't stick to plastic, so first she needed a skin that carries electricity. I mixed graphite and acrylic nail polish, half and half, and painted her with it. Then I wet the surface with acetone, put pure graphite powder on top, and brushed it smooth until as much of the loose stuff as possible was gone.</p>
+    </li>
+    <li>
+      <h3>Grow the copper</h3>
+      <p>Then she went into a chemical bath, hooked up to a bench power supply. That's electroforming: the current builds a skin of real copper on her. I still need a brightener for my solution, which helps the copper come out smooth and shiny. For now I sand her with high-grit sandpaper.</p>
+    </li>
+    <li>
+      <h3>Age her overnight</h3>
+      <p>The patina is a salt and vinegar spray, left on overnight. After that, a rinse, then a bath of baking soda and water to neutralize it.</p>
+    </li>
+  </ol>
+  <div class="told-more">
+    <img src="../../images/figure-copper-wide.jpg" width="1500" height="1170" loading="lazy" alt="The statue in bright, fresh copper, sitting on a paper plate outside at night with colored string lights behind her.">
+    <div>
+      <h2>She kept floating</h2>
+      <p>My biggest problems were the size of my container and getting a 3D print to stay underwater. I ended up tying her down with fishing line and lead weights I'd coated in hot glue, to protect them from the acid.</p>
+      <p>It worked great. Next time I'm doubling the solution and the container.</p>
+      <h2>Why Kali</h2>
+      <p>My wife loves the goddess Kali, and searching for her on MakerWorld brought up this statue. She isn't the most accurate depiction, but I appreciate the beauty of the statue itself.</p>
+      <p class="care">Trying this yourself? It's acid, acetone and fine graphite dust. Gloves, goggles, a mask and fresh air, and keep the acetone away from sparks and flames.</p>
+    </div>
+  </div>
+</section>
+
+<p class="next">Next in Labs <a href="../drip/">Drip</a></p>
+</main>
+
+<footer id="contact">
+  <h2>Say hello</h2>
+  <a class="mail" href="mailto:Logxrithm@gmail.com">Logxrithm@gmail.com</a>
+  <div class="end"><span>© 2026 Logxrithm, Tucson, Arizona</span><span><a href="../../">Back to the front page</a></span></div>
+</footer>
+<script type="module" src="kali.js"></script>
+</body>
+</html>

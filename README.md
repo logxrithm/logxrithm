@@ -9,7 +9,6 @@ There's no build step. What's in this folder is what gets served.
 | `css/site.css` | Brand colors at the top, then each section in page order |
 | `engine/silt.blood` | **Silt, the dithering made for this site.** The how and why are at the top of the file |
 | `js/projects.js` | **Your project list. Edit this to add one** |
-| `js/piece.js` | The slider on the featured piece: its photos, stage names and captions |
 | `js/thoughts.js` | The thoughts driving past. Add your own |
 | `images/` | Project pictures and the turning clip. `figure-goal-not-real.jpg` is a rendition, so keep its label |
 | `js/main.js` | The mixer, stirring, the photo button and the clock |
@@ -18,6 +17,7 @@ There's no build step. What's in this folder is what gets served.
 | `engine/` | The Blood source, its tests and the compiled `logx.wasm` |
 | `labs/` | The Labs shelf, with one folder for each piece. `labs.css` is shared |
 | `labs/drip/` | Drip. `drip.js` handles the letters, the mouse and the buttons. `engine/drip.blood` does the melting and the light |
+| `labs/kali/` | Kali. The slider's photos, stage names and captions are in `kali.js` |
 | `labs/lava-lamp/` | Lava lamp sunset, all in `sunset.js` |
 | `mark.png`, `favicon.png`, `apple-touch-icon.png` | The glass logo for the corner, for browser tabs and for phone home screens |
 | `mark.svg`, `mark-flat.svg` | The older flat logo, in color and in one color, for print or anywhere glass will not work |

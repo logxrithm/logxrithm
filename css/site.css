@@ -77,24 +77,8 @@ section{padding:clamp(64px,9vw,140px) var(--gutter)}
 .areas article:first-child .words{padding-block:32px}
 .areas article:first-child h3{font-size:clamp(34px,5vw,68px)}
 .areas article:first-child p{font-size:clamp(18px,1.6vw,22px)}
-.areas p{margin-top:12px;color:var(--titanium-light)}
-
-/* The piece on the bench. Photos and stages are in js/piece.js */
 .photo img{width:100%;height:100%;object-fit:cover;display:block}
-.piece{background:var(--slate);display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:44px 6vw;align-items:center}
-.bench{width:100%;max-width:calc((100vh - 190px)*.8);min-width:min(100%,420px);justify-self:center}
-.bench-photo{position:relative;aspect-ratio:4/5;overflow:hidden}
-.bench-photo>img,.bench-photo>canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:auto}
-.steps{display:flex;justify-content:space-between}
-.steps button{border:0;background:none;padding:0;min-width:44px;justify-content:center;color:var(--titanium-light)}
-.steps button:first-child{justify-content:flex-start}
-.steps button:last-child{justify-content:flex-end}
-.steps button:hover{color:var(--titanium-light)}
-.steps button[aria-pressed=true]{color:var(--paper);font-weight:600;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
-.bench output{display:block;min-height:3.2em;margin-top:4px}
-.bench-words p{margin-top:20px;font-size:clamp(18px,1.5vw,21px)}
-.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:32px}
-.pair>*{width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;display:block}
+.areas p{margin-top:12px;color:var(--titanium-light)}
 
 /* Projects. The words come from js/projects.js */
 .projects h2{margin-bottom:clamp(28px,4vw,56px)}
@@ -107,9 +91,13 @@ section{padding:clamp(64px,9vw,140px) var(--gutter)}
 .tag{position:absolute;left:12px;top:12px;background:var(--paper);color:var(--obsidian);font-weight:600;font-size:15px;line-height:1;padding:8px 10px}
 
 /* The name, and the thoughts driving past. They live in js/thoughts.js */
-.name{padding-bottom:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:32px 6vw}
+.name{padding-bottom:0;display:grid;grid-template-rows:auto 1fr auto;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:32px 6vw}
 .story p{font-size:clamp(20px,2vw,28px);line-height:1.45;max-width:34ch}
 .story p+p{margin-top:.9em}
+/* On a wide screen this sits under the portrait, so the highway still follows the line about it. */
+.ai{grid-area:2/1}.story{grid-area:1/2/3}
+.ai h3{font-size:clamp(24px,2.2vw,32px)}
+.ai p{margin-top:12px;max-width:36ch;font-size:clamp(18px,1.5vw,21px)}
 .road{grid-column:1/-1;margin:clamp(32px,5vw,72px) calc(var(--gutter)*-1) 0;overflow:clip;font-size:clamp(20px,2.3vw,32px)}
 .lane{position:relative;height:1.9em}
 .lane button{position:absolute;left:0;top:0;height:100%;font:inherit;letter-spacing:-.01em;white-space:nowrap;border:0;background:none;padding:0 .3em;color:#8b909b;transition:color .3s;
@@ -126,19 +114,17 @@ section{padding:clamp(64px,9vw,140px) var(--gutter)}
 .lane button.caught{max-width:calc(100vw - 24px)}
 
 /* The sand */
-.silt{padding-top:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:0 6vw}
+.silt{padding-top:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:44px 6vw;align-items:start}
 .tank{grid-column:1/-1;margin-inline:calc(var(--gutter)*-1);height:clamp(260px,40vw,600px);overflow:hidden;touch-action:pan-y}
 .silt .options{grid-column:1/-1;width:min(100%,760px);margin:10px auto clamp(44px,6vw,84px)}
 .silt .option{min-height:52px}
+.silt pre{background:var(--slate)}
+.silt h2+p{margin-top:clamp(20px,2vw,32px)}
 .silt p{font-size:clamp(18px,1.5vw,21px)}
 .silt p+p{margin-top:1.1em}
 .no-light #sand,.no-blood #sand{display:none}
 
-/* How it's made */
-.made{background:var(--slate);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:44px 6vw}
-.made h2{grid-column:1/-1}
-.made p{font-size:clamp(18px,1.5vw,21px)}
-.made p+p{margin-top:1.1em}
+/* Code */
 figure{margin:0}
 pre{margin:0;overflow-x:auto;background:var(--obsidian);padding:24px;font:14px/1.7 "JetBrains Mono",ui-monospace,monospace;color:var(--titanium-light);tab-size:2}
 pre b{color:var(--paper);font-weight:600}
@@ -151,7 +137,8 @@ footer .mail{display:inline-block;font-size:clamp(23px,5.4vw,84px);font-weight:7
 
 @media(max-width:820px){
   .silt{row-gap:28px}.silt .options{margin-bottom:12px}
-  .under,.name,.made,.piece,.silt{grid-template-columns:minmax(0,1fr)}
+  .under,.name,.silt{grid-template-columns:minmax(0,1fr)}
+  .ai,.story{grid-area:auto}
   .areas,.areas article:first-child{grid-template-columns:minmax(0,1fr)}
   .areas .art{height:78vw}
   .areas .words,.areas article:first-child .words{padding-block:26px 56px}
@@ -166,4 +153,3 @@ footer .mail{display:inline-block;font-size:clamp(23px,5.4vw,84px);font-weight:7
 
 /* Dots only: the photo itself isn't on this site */
 .me figure{margin:clamp(24px,3vw,44px) 0 0;width:320px;max-width:100%}.me img{display:block;width:100%;height:auto;image-rendering:pixelated}.me figcaption{margin-top:10px;font-size:16px;color:#b9bec9}
-@media(max-width:480px){.hero nav a[href="#made"]{display:none}} /* five links don't fit on one line of a phone */

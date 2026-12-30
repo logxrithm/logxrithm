@@ -1,7 +1,7 @@
 // Your projects, in the order they appear. This is the only file to edit when you add one.
 //
 //   title        what it's called
-//   kind         Software, Digital media, or 3D printing
+//   kind         Software, Digital media, or Physical media
 //   text         one or two plain sentences
 //   link         where it lives, or leave it out
 //   image        a file in the images folder, such as 'images/mask.jpg', or leave it out for a glass shape
@@ -35,9 +35,9 @@ const projects = [
   },
   {
     title: 'Kali',
-    kind: '3D printing',
-    text: 'Milan Design Studio\'s model, my print, with copper and patina on top. Not finished: the crystals come next.',
-    link: '#piece',
+    kind: 'Physical media',
+    text: 'A 3D print with real copper grown on it, then aged with salt and vinegar. The crystals come next.',
+    link: 'labs/kali/',
     image: 'images/figure-4-patina.jpg',
     alt: 'The Kali statue held in a hand, brown copper with blue-green patina in the creases.',
   },
