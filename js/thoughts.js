@@ -1,18 +1,22 @@
 // Thoughts, driving past. Some fall apart on the way. Tap one in time and it finishes.
 // Add your own: the part people see going by, then the whole thing.
+// The ones marked 'gold' are about my wife. They shine, and they never fall apart on the way.
 const thoughts = [
   ['what if it was made of', 'what if it was made of copper'],
   ['why did I walk in here', 'why did I walk in here, never mind'],
   ['there was something about', 'there was something about light and sand'],
+  ['show my wife', 'show my wife first, always', 'gold'],
   ['one more test print', 'one more test print, then sleep'],
   ['wait, that could be an app', 'wait, that could be an app, write it down'],
   ['where did I put the', 'where did I put the crystals'],
   ['it needs more', 'it needs more noise'],
   ['what color would that', 'what color would that sound be'],
+  ['seventeen years and', 'seventeen years and still my favorite person', 'gold'],
   ['I was about to', 'I was about to say something'],
   ['start again from', 'start again from the middle'],
   ['if it melts a little it might', 'if it melts a little it might look better'],
   ['no, go back to', 'no, go back to the first one'],
+  ['ask my wife', 'ask my wife, she already knows', 'gold'],
 ];
 const SPEEDS = [110, 64, 150, 84]; // pixels a second, one per lane
 
@@ -24,12 +28,12 @@ let next = 0, width = 0, before = 0, seen = false, running = false;
 function send(lane, x) {
   const driving = lanes.flatMap((l) => l.cars.map((c) => c.start));
   while (driving.includes(thoughts[next % thoughts.length][0]) && driving.length < thoughts.length) next++;
-  const [start, whole] = thoughts[next++ % thoughts.length];
+  const [start, whole, gold] = thoughts[next++ % thoughts.length];
   const el = document.createElement('button');
-  el.type = 'button'; el.textContent = start;
+  el.type = 'button'; el.textContent = start; if (gold) el.classList.add('gold');
   lane.el.append(el);
   // About half never make it across.
-  const car = { el, start, x, long: el.offsetWidth, lost: Math.random() < 0.5 ? width * (0.1 + Math.random() * 0.45) : -1e4, gone: 0, hold: 0 };
+  const car = { el, start, x, long: el.offsetWidth, lost: !gold && Math.random() < 0.5 ? width * (0.1 + Math.random() * 0.45) : -1e4, gone: 0, hold: 0 };
   el.addEventListener('click', () => {
     el.textContent = whole; el.classList.add('caught'); el.style.removeProperty('--dot');
     car.long = el.offsetWidth; car.gone = 0; car.lost = -1e4; car.hold = 3.5;

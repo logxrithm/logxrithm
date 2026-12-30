@@ -117,6 +117,12 @@ section{padding:clamp(64px,9vw,140px) var(--gutter)}
 .lane:nth-child(even) button{color:#7d828e}
 .lane button:hover,.lane button.caught{color:var(--paper)}
 .lane button:focus-visible{outline-offset:-4px}
+/* Thoughts about my wife: gold, with a little of the glass's rainbow passing through */
+.lane button.gold,.lane button.gold:hover{color:#f2c95c;font-weight:600;background:linear-gradient(100deg,#e9b949 0 18%,#fff3c4 26%,#f6c3d9 33%,#c9b8ff 39%,#b5ecf2 45%,#fff3c4 52%,#e9b949 62% 100%) 0 0/260% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:shine 5s linear infinite}
+@keyframes shine{from{background-position:130% 0}to{background-position:-32.5% 0}}
+[data-still=yes] .lane button.gold{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.lane button.gold,.lane button.gold:hover{animation:none;background-position:52% 0}}
+@media(forced-colors:active){.lane button.gold{-webkit-text-fill-color:currentColor}}
 .lane button.caught{max-width:calc(100vw - 24px)}
 
 /* The sand */
