@@ -5,7 +5,7 @@ const WORDS = ['drip', 'melt', 'ooze', 'honey', 'slow down', 'logxrithm']; // wh
 const PLANES = 10, SIDE = 64, LAST = 14;                                    // seconds before the next word
 // On the Labs shelf there are no controls, just the glass. Spare keys nobody sees keep the rest simple.
 const tile = !document.getElementById('say'), spare = document.createElement('form');
-if (tile) spare.innerHTML = '<input id="say"><input id="runny" type="range" min="0" max="1" step="0.01" value=".45">' + ['turn', 'wipe', 'hold', 'save'].map((k) => `<button id="${k}"><span></span></button>`).join('');
+if (tile) spare.innerHTML = '<input id="say"><input id="runny" type="range" min="0" max="1" step="0.01" value=".45">' + ['turn', 'wipe', 'hold', 'save', 'share', 'told'].map((k) => `<button id="${k}"><span></span></button>`).join('');
 const $ = (id) => document.getElementById(id) ?? spare.querySelector(`#${id}`);
 const stage = $('stage'), canvas = $('drip'), field = $('say'), thick = $('runny'), holdKey = $('hold');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -181,12 +181,34 @@ else {
   });
   const showHeld = () => { holdKey.dataset.held = held; says(holdKey, held ? 'Play' : 'Hold'); };
   holdKey.addEventListener('click', () => { held = !held; showHeld(); wake(); });
-  $('save').addEventListener('click', () => {
+  // The picture, blown up by a whole number so the grains stay square.
+  const picture = () => new Promise((done, fail) => {
     const by = Math.max(1, Math.round(2160 / Math.max(w, h))), big = document.createElement('canvas');
     big.width = w * by; big.height = h * by;
     const c = big.getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(canvas, 0, 0, big.width, big.height);
-    big.toBlob((blob) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'drip.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); });
+    big.toBlob((blob) => (blob ? done(new File([blob], `${(word || 'drip').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replaceAll(' ', '-') || 'drip'}.png`, { type: 'image/png' })) : fail(new Error('no picture'))), 'image/png');
   });
+  let hush = 0;
+  const tell = (words) => { $('told').textContent = words; clearTimeout(hush); hush = setTimeout(() => { $('told').textContent = ''; }, 6000); };
+  async function keep(file) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file); a.download = file.name; a.hidden = true;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 120000);   // phones may ask first, so don't pull it away early
+  }
+  $('save').addEventListener('click', async () => {
+    try { const file = await picture(); await keep(file); tell('Saved. Look in your downloads.'); }
+    catch { tell('That didn’t save. A screenshot works too.'); }
+  });
+  // Phones can hand it straight to another app.
+  const test = new File([''], 'drip.png', { type: 'image/png' });
+  if (!tile && matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [test] })) {
+    $('share').hidden = false;
+    $('share').addEventListener('click', async () => {
+      try { await navigator.share({ files: [await picture()], text: 'https://logxrithm.com/labs/drip' }); }
+      catch (why) { if (why.name !== 'AbortError') tell('Sharing didn’t work here. Try Save.'); }
+    });
+  }
   thick.addEventListener('input', () => thick.setAttribute('aria-valuetext', ['Barely moving', 'Thick', 'Runny', 'Very runny'][Math.min(3, thick.value * 4 | 0)]));
 
   // Tilt. Upright is down, flat on a table nearly stops, and turning the phone turns the liquid.
