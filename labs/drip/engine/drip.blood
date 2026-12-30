@@ -1,0 +1,550 @@
+/// Drip: a thick liquid running down glass.
+///
+/// Every cell knows how deep the liquid is there. Deep liquid runs, thin liquid clings: the speed goes with
+/// the depth squared, which is how real films move. So it gathers into fat drips and leaves a thin trail.
+/// The color comes from the depth too. That's why oil on water has a rainbow in it.
+namespace drip
+
+priv const DEEP: u64 = 0     // how thick the liquid is. 1 is a freshly poured letter
+priv const VX: u64 = 1       // speed, in cells per second
+priv const VY: u64 = 2
+priv const GONE_X: u64 = 3   // how far away the liquid here came from, so the grains can ride along
+priv const GONE_Y: u64 = 4
+priv const SLICK: u64 = 5    // how slippery the glass is here. This is what decides where a drip starts
+priv const WORK_A: u64 = 6
+priv const WORK_B: u64 = 7
+priv const LENS: u64 = 8     // the shape light sees: the liquid, pulled round by its own skin
+priv const WAX: u64 = 9      // 1 where a word is still below: dry glass there stays dry
+pub const PLANES: u64 = 10
+
+priv const GREED: f32 = 1.6   // how hard a drip pulls on its neighbors
+priv const BELLY: f32 = 2.0   // how round the glass is in the middle
+priv const FILM: f32 = 0.085  // thinner than this and it sticks for good
+
+@inline
+priv fn ease(v: f32) -> f32 { let t = std.f32.clamp(v, 0.0, 1.0); t * t * (3.0 - 2.0 * t) }
+
+/// The same number every time for the same spot, but no pattern you could see.
+priv fn chance(x: u64, y: u64, seed: u64) -> f32 {
+    let n = (x * 7919 + y * 104729 + seed * 1299709) % 2147483647
+    n = n * 48271 % 2147483647
+    n = n * 48271 % 2147483647
+    (n % 65536).to_f32() / 65536.0
+}
+
+/// Smooth bumps, `sx` cells wide and `sy` tall.
+priv fn bumps(x: u64, y: u64, sx: u64, sy: u64, seed: u64) -> f32 {
+    let fx = ease((x % sx).to_f32() / sx.to_f32())
+    let fy = ease((y % sy).to_f32() / sy.to_f32())
+    let cx = x / sx
+    let cy = y / sy
+    let top = chance(cx, cy, seed) + (chance(cx + 1, cy, seed) - chance(cx, cy, seed)) * fx
+    let low = chance(cx, cy + 1, seed) + (chance(cx + 1, cy + 1, seed) - chance(cx, cy + 1, seed)) * fx
+    top + (low - top) * fy
+}
+
+/// Clean glass.
+pub fn wipe(mut s: [f32], w: u64, h: u64) {
+    if s.len() != w * h * PLANES { return }
+    for i in 0..s.len() { s[i] = 0.0 }
+}
+
+/// Makes the glass more slippery in some places than others, in long lanes along the way down.
+/// Nobody sees them. They're why no two words drip the same.
+///
+/// `way` is where down is: 0 the bottom, 1 the left, 2 the top, 3 the right. `grip`, 0 to 1, is good manners:
+/// liquid holds back while there's still a letter below it, so words run off their bottoms and stay words.
+pub fn lanes(mut s: [f32], shape: [f32], mut work: [f32], w: u64, h: u64, seed: u64, way: u64, size: f32, grip: f32) {
+    let n = w * h
+    if s.len() != n * PLANES || shape.len() != n || work.len() != n { return }
+    let wide = std.num.max((size * 0.12).to_u64(), 5)
+    let sideways = way % 2 == 1
+    let lines = if sideways { h } else { w }     // walk every line from the bottom up, whichever way that is
+    let long = if sideways { w } else { h }
+    let gap = std.num.max((size * 0.07).to_u64(), 2)
+    for line in 0..lines {
+        let below = 0.0f32
+        for step in 0..long {
+            let along = if way == 0 || way == 3 { long - 1 - step } else { step }
+            if step >= gap {
+                let before = if way == 0 || way == 3 { along + gap } else { along - gap }
+                // Counts letters just to the side too, so the gaps between them stay open.
+                let most = 0.0f32
+                for k in 0..5u64 {
+                    let to = line + k * gap
+                    if to < gap * 2 || to - gap * 2 >= lines { continue }
+                    let at = to - gap * 2
+                    most = std.num.max(most, shape[if sideways { at * w + before } else { before * w + at }])
+                }
+                let more = std.num.max(most - below, 0.0)
+                below += more * 0.3
+            }
+            work[if sideways { line * w + along } else { along * w + line }] = below
+        }
+    }
+    for y in 0..h {
+        for x in 0..w {
+            let line = if sideways { y } else { x }
+            let along = if sideways { x } else { y }
+            // Softened across the lanes, or liquid would pile up along the edge.
+            let held = 0.0f32
+            for k in 0..5u64 {
+                let to = std.num.min(line + k * gap / 2, lines - 1 + gap)
+                let at = std.num.min(if to > gap { to - gap } else { 0u64 }, lines - 1)
+                held += work[if sideways { at * w + x } else { y * w + at }] * 0.2
+            }
+            // Nudged about, so the lanes aren't spaced like a comb.
+            let line = line + (bumps(line, 0, wide * 3, 1, seed + 9) * wide.to_f32() * 1.7).to_u64()
+            let c = bumps(line, along, wide, wide * 7, seed) * 0.75 + bumps(line, along, wide * 2 + 1, wide * 5, seed + 5) * 0.25
+            s[n * WAX + y * w + x] = grip * held
+            s[n * SLICK + y * w + x] = (0.03 + 4.4 * c * c * c * c) * (1.0 - grip * held)
+        }
+    }
+}
+
+/// Turns flat printed letters into poured ones: soft shoulders, round corners.
+/// `ink` is how printed each spot is, 0 to 255. `shape` comes back as a depth.
+pub fn letters(ink: [u8], mut shape: [f32], mut work: [f32], w: u64, h: u64, size: f32) {
+    let n = w * h
+    if ink.len() != n || shape.len() != n || work.len() != n || w < 3 || h < 3 { return }
+    for i in 0..n { shape[i] = ink[i].to_f32() / 255.0 }
+    for _ in 0..std.num.max(std.num.min((size / 45.0).to_u64(), 3), 1) {
+        for i in 0..n { work[i] = shape[i] }
+        for y in 1..h - 1 {
+            for x in 1..w - 1 {
+                let i = y * w + x
+                let near = work[i - 1] + work[i + 1] + work[i - w] + work[i + w]
+                let far = work[i - w - 1] + work[i - w + 1] + work[i + w - 1] + work[i + w + 1]
+                shape[i] = work[i] * 0.25 + near * 0.125 + far * 0.0625
+            }
+        }
+    }
+    for i in 0..n { shape[i] = ease((shape[i] - 0.12) / 0.76) }
+}
+
+/// The letters well up out of the glass. Only ever adds, so whatever is there already stays.
+pub fn swell(mut s: [f32], shape: [f32], much: f32) {
+    if s.len() != shape.len() * PLANES { return }
+    for i in 0..shape.len() { s[i] = std.num.max(s[i], shape[i] * much) }
+}
+
+/// Lets everything thin out a little. Used to clear the glass between words.
+pub fn thin(mut s: [f32], w: u64, h: u64, keep: f32) {
+    if s.len() != w * h * PLANES { return }
+    let k = std.f32.clamp(keep, 0.0, 1.0)
+    for i in 0..w * h { s[i] = if s[i] < 0.002 { 0.0 } else { s[i] * k } }
+}
+
+/// A finger that pours: adds a round drop.
+pub fn pour(mut s: [f32], w: u64, h: u64, x: f32, y: f32, size: f32, much: f32) {
+    if s.len() != w * h * PLANES || size <= 0.0 { return }
+    for row in 0..h {
+        let dy = (row.to_f32() - y) / size
+        if dy * dy >= 1.0 { continue }
+        for col in 0..w {
+            let dx = (col.to_f32() - x) / size
+            let near = 1.0 - (dx * dx + dy * dy)
+            if near > 0.0 {
+                let i = row * w + col
+                s[i] = std.num.max(s[i], std.num.min(s[i] + much * near, 1.25 * std.f32.sqrt(near)))
+            }
+        }
+    }
+}
+
+@inline
+priv fn read(s: [f32], n: u64, k: u64, w: u64, h: u64, x: f32, y: f32) -> f32 {
+    let cx = std.f32.clamp(x, 0.0, (w - 1).to_f32() - 0.001)
+    let cy = std.f32.clamp(y, 0.0, (h - 1).to_f32() - 0.001)
+    let col = cx.to_u64()
+    let row = cy.to_u64()
+    let fx = cx - col.to_f32()
+    let fy = cy - row.to_f32()
+    let at = n * k + row * w + col
+    let top = s[at] + (s[at + 1] - s[at]) * fx
+    let low = s[at + w] + (s[at + w + 1] - s[at + w]) * fx
+    top + (low - top) * fy
+}
+
+/// Averages plane `from` over `2 * reach + 1` cells, along rows (`hop` 1) or down columns (`hop` w). One pass, any reach.
+priv fn blur(mut s: [f32], from: u64, to: u64, lines: u64, long: u64, line_hop: u64, hop: u64, reach: u64) {
+    let share = 1.0 / (2 * reach + 1).to_f32()
+    for l in 0..lines {
+        let at = l * line_hop
+        let sum = 0.0f32
+        for k in 0..reach { sum += s[from + at + k * hop] }
+        for k in 0..long {
+            if k + reach < long { sum += s[from + at + (k + reach) * hop] }
+            if k > reach { sum -= s[from + at + (k - reach - 1) * hop] }
+            s[to + at + k * hop] = sum * share
+        }
+    }
+}
+
+/// Surface tension. A drip is a dome, highest along its middle, however evenly the liquid inside it has settled.
+priv fn round_off(mut s: [f32], w: u64, h: u64, reach: u64, mut look: [f32]) {
+    let n = w * h
+    for i in 0..n { s[n * WORK_A + i] = std.f32.clamp(s[i] * 30.0 - 0.3, 0.0, 1.0) }
+    for _ in 0..2 {
+        blur(mut s, n * WORK_A, n * WORK_B, h, w, w, 1, reach)
+        blur(mut s, n * WORK_B, n * WORK_A, w, h, 1, w, reach)
+    }
+    for i in 0..n { s[n * LENS + i] = std.f32.clamp(s[n * WORK_A + i] * 1.9 - 0.66, 0.0, 1.0) }
+    // Then a much wider, softer curve on top, so the middle has some belly to it.
+    blur(mut s, n * WORK_A, n * WORK_B, h, w, w, 1, reach * 2)
+    blur(mut s, n * WORK_B, n * WORK_A, w, h, 1, w, reach * 2)
+    blur(mut s, n * WORK_A, n * WORK_B, h, w, w, 1, reach * 2)
+    blur(mut s, n * WORK_B, n * WORK_A, w, h, 1, w, reach * 2)
+    for i in 0..n {
+        let m = s[n * LENS + i]
+        // Past a thin film, how deep it is doesn't show. Every lane would leave a line down the glass if it did.
+        s[n * LENS + i] = std.f32.sqrt(m * std.num.min(s[i] * 7.0, 1.0)) * (0.62 + BELLY * s[n * WORK_A + i])
+    }
+    let steep = 0.85 * std.f32.clamp(reach.to_f32() / 5.0, 0.5, 1.5)   // small letters are small, not spiky
+    // Height and slope side by side, so the lighting can pick up all of a cell in one go.
+    let top = n * LENS
+    for y in 0..h {
+        let up = if y > 0 { w } else { 0u64 }
+        let low = if y + 1 < h { w } else { 0u64 }
+        for x in 0..w {
+            let i = y * w + x
+            let left = if x > 0 { 1u64 } else { 0u64 }
+            let right = if x + 1 < w { 1u64 } else { 0u64 }
+            look[i * 4] = s[top + i]
+            // Read off three rows at once, so a stair step in the edge doesn't catch the light.
+            let a = s[top + i - up - left]
+            let b = s[top + i - up + right]
+            let c = s[top + i + low - left]
+            let d = s[top + i + low + right]
+            look[i * 4 + 1] = (a - b + c - d + (s[top + i - left] - s[top + i + right]) * 2.0) * steep
+            look[i * 4 + 2] = (a - c + b - d + (s[top + i - up] - s[top + i + low]) * 2.0) * steep
+        }
+    }
+}
+
+@inline(always)
+priv fn all(v: f32) -> simd<f32, 4> { std.simd.f32x4.splat(v) }
+
+/// What a neighbor `e` gives `d`. A dry edge holds on: it takes a good deep spot to push it outward.
+@inline(always)
+priv fn lean(d: simd<f32, 4>, e: simd<f32, 4>, soft: simd<f32, 4>, brim: simd<f32, 4>) -> simd<f32, 4> {
+    let wet = std.simd.f32x4.clamp((std.simd.f32x4.min(d, e) - all(0.004)) * all(100000.0), 0.0, 1.0)
+    let deep = std.simd.f32x4.clamp((std.simd.f32x4.max(d, e) - brim) * all(100000.0), 0.0, 1.0)
+    // Never more than a fifth of the difference, or neighbors start throwing liquid back and forth.
+    (e - d) * std.simd.f32x4.min((e + d) * soft, all(0.2)) * std.simd.f32x4.max(wet, deep)
+}
+
+/// One frame of melting. `down_x`, `down_y`: which way is down. `runny`: 1 is warm wax, 4 is syrup.
+pub fn melt(mut s: [f32], mut out: [f32], mut look: [f32], w: u64, h: u64, dt: f32, down_x: f32, down_y: f32, runny: f32, size: f32) {
+    let n = w * h
+    if w < 8 || h < 8 || s.len() != n * PLANES || out.len() != n * 4 || look.len() != n * 4 { return }
+    let turns: u64 = 3
+    let t = dt / turns.to_f32()
+    let top = 0.42 / t                         // nothing may cross more than half a cell at once
+    let catch_up = std.num.min(t * 14.0, 1.0)  // thick liquid takes a moment to get going
+    let small = std.f32.clamp(size / 124.0, 0.3, 1.2)
+    let soft = all(t * 7.0 * small * small)
+    let across = GREED * down_y.abs()          // drips gather sideways to the way they run
+    let along = GREED * down_x.abs()
+    // Nothing comes in over the edge of the glass.
+    for i in 0..n * 2 { s[n * WORK_A + i] = 0.0 }
+    for _ in 0..turns {
+        for x in 0..w { s[n * WORK_B + x] = 0.0; s[n * WORK_B + (h - 1) * w + x] = 0.0 }
+        for y in 0..h { s[n * WORK_A + y * w] = 0.0; s[n * WORK_A + y * w + w - 1] = 0.0 }
+        // Four cells at a time. First: how fast is everything going, and how much is leaving?
+        for y in 1..h - 1 {
+            let x = 1u64
+            while x + 5 <= w {
+                let i = y * w + x
+                let d = std.simd.f32x4.load_slice(s, i)
+                if std.simd.f32x4.reduce_max(d) < 0.0005 {
+                    let none = all(0.0)
+                    std.simd.f32x4.store_slice(none, mut s, n * VX + i)
+                    std.simd.f32x4.store_slice(none, mut s, n * VY + i)
+                    std.simd.f32x4.store_slice(none, mut s, n * WORK_A + i)
+                    std.simd.f32x4.store_slice(none, mut s, n * WORK_B + i)
+                    x += 4
+                    continue
+                }
+                // The film nearest the glass doesn't move. Only what's on top of it runs.
+                let free = std.simd.f32x4.max(d - all(FILM), all(0.0))
+                let push = free * free * all(runny * 52.0)
+                let slick = push * std.simd.f32x4.load_slice(s, n * SLICK + i)
+                let pull = push * std.simd.f32x4.clamp(all(1.7) - d, 0.0, 1.0)   // a full lane stops pulling
+                // Drips are greedy: liquid also slides sideways, toward whichever lane runs fastest.
+                let lane_x = (std.simd.f32x4.load_slice(s, n * SLICK + i + 1) - std.simd.f32x4.load_slice(s, n * SLICK + i - 1)) * pull * all(across)
+                let lane_y = (std.simd.f32x4.load_slice(s, n * SLICK + i + w) - std.simd.f32x4.load_slice(s, n * SLICK + i - w)) * pull * all(along)
+                let vx = std.simd.f32x4.load_slice(s, n * VX + i)
+                let vy = std.simd.f32x4.load_slice(s, n * VY + i)
+                let vx2 = vx + (std.simd.f32x4.clamp(slick * all(down_x) + lane_x, 0.0 - top, top) - vx) * all(catch_up)
+                let vy2 = vy + (std.simd.f32x4.clamp(slick * all(down_y) + lane_y, 0.0 - top, top) - vy) * all(catch_up)
+                std.simd.f32x4.store_slice(vx2, mut s, n * VX + i)
+                std.simd.f32x4.store_slice(vy2, mut s, n * VY + i)
+                std.simd.f32x4.store_slice(d * vx2 * all(t), mut s, n * WORK_A + i)
+                std.simd.f32x4.store_slice(d * vy2 * all(t), mut s, n * WORK_B + i)
+                x += 4
+            }
+        }
+        // Then: whatever leaves one cell arrives in the next. Nothing is made, nothing is lost.
+        for y in 1..h - 1 {
+            let x = 1u64
+            while x + 5 <= w {
+                let i = y * w + x
+                let zero = all(0.0)
+                let qx = std.simd.f32x4.load_slice(s, n * WORK_A + i)
+                let qy = std.simd.f32x4.load_slice(s, n * WORK_B + i)
+                let from_left = std.simd.f32x4.max(std.simd.f32x4.load_slice(s, n * WORK_A + i - 1), zero)
+                let from_right = std.simd.f32x4.max(zero - std.simd.f32x4.load_slice(s, n * WORK_A + i + 1), zero)
+                let from_up = std.simd.f32x4.max(std.simd.f32x4.load_slice(s, n * WORK_B + i - w), zero)
+                let from_low = std.simd.f32x4.max(zero - std.simd.f32x4.load_slice(s, n * WORK_B + i + w), zero)
+                let d = std.simd.f32x4.load_slice(s, i) - std.simd.f32x4.abs(qx) - std.simd.f32x4.abs(qy) + from_left + from_right + from_up + from_low
+                std.simd.f32x4.store_slice(std.simd.f32x4.max(d, zero), mut s, i)
+                x += 4
+            }
+        }
+        // It would rather be round: deep spots lean on shallow ones.
+        for i in 0..n { s[n * WORK_A + i] = s[i] }
+        for y in 1..h - 1 {
+            let x = 1u64
+            while x + 5 <= w {
+                let i = n * WORK_A + y * w + x
+                let d = std.simd.f32x4.load_slice(s, i)
+                let e1 = std.simd.f32x4.load_slice(s, i - 1)
+                let e2 = std.simd.f32x4.load_slice(s, i + 1)
+                let e3 = std.simd.f32x4.load_slice(s, i - w)
+                let e4 = std.simd.f32x4.load_slice(s, i + w)
+                if std.simd.f32x4.reduce_max(d + e1 + e2 + e3 + e4) > 0.0005 {
+                    let brim = all(1.15) + std.simd.f32x4.load_slice(s, n * WAX + y * w + x) * all(9.0)
+                    let more = lean(d, e1, soft, brim) + lean(d, e2, soft, brim) + lean(d, e3, soft, brim) + lean(d, e4, soft, brim)
+                    std.simd.f32x4.store_slice(std.simd.f32x4.max(d + more, all(0.0)), mut s, y * w + x)
+                }
+                x += 4
+            }
+        }
+        for x in 0..w { s[(h - 1) * w + x] = 0.0; s[(h - 2) * w + x] *= 0.6; s[x] = 0.0 }   // off the bottom of the glass
+    }
+    // Carry the grains' memory of where they came from.
+    for y in 0..h {
+        for x in 0..w {
+            let i = y * w + x
+            if s[i] < 0.002 { s[n * WORK_A + i] = 0.0; s[n * WORK_B + i] = 0.0; continue }
+            let dx = s[n * VX + i] * dt
+            let dy = s[n * VY + i] * dt
+            s[n * WORK_A + i] = read(s, n, GONE_X, w, h, x.to_f32() - dx, y.to_f32() - dy) - dx
+            s[n * WORK_B + i] = read(s, n, GONE_Y, w, h, x.to_f32() - dx, y.to_f32() - dy) - dy
+        }
+    }
+    for i in 0..n {
+        s[n * GONE_X + i] = s[n * WORK_A + i]
+        s[n * GONE_Y + i] = s[n * WORK_B + i]
+        out[i * 4] = s[n * GONE_X + i]
+        out[i * 4 + 1] = s[n * GONE_Y + i]
+        out[i * 4 + 2] = s[n * VX + i]
+        out[i * 4 + 3] = s[n * VY + i]
+    }
+    round_off(mut s, w, h, std.num.min(std.num.max((size * 0.04 + 0.5).to_u64(), 2), 9), mut look)
+}
+
+// From here on red, green and blue are worked out together: one instruction, three colors.
+
+@inline(always)
+priv fn ease4(v: simd<f32, 4>) -> simd<f32, 4> {
+    let t = std.simd.f32x4.clamp(v, 0.0, 1.0)
+    t * t * (all(3.0) - t - t)
+}
+
+/// Light bouncing between the front and back of a film cancels some colors and doubles others.
+/// 0 at no depth at all, 1 half a wave later, and round again.
+@inline(always)
+priv fn wave4(v: simd<f32, 4>) -> simd<f32, 4> {
+    let whole = std.simd.i32x4.to_f32(std.simd.f32x4.to_i32(v))
+    let up = all(1.0) - std.simd.f32x4.abs((v - whole) * all(2.0) - all(1.0))
+    up * up * (all(3.0) - up - up)
+}
+
+@inline(always)
+priv fn lamp4(v: simd<f32, 4>, from: f32, wide: f32, soft: f32) -> simd<f32, 4> {
+    let k = all(1.0 / soft)
+    ease4((v - all(from)) * k) * ease4((all(from + wide) - v) * k)
+}
+
+/// Lights the liquid. `pixels` is w * h; `look` is the liquid's height and slope, sw * sh, and may be coarser.
+///
+/// It's a black mirror with long lamps around it. Glass bends blue more than red, so each color sees the lamps a
+/// little to one side. That's where the rainbow at the edges comes from.
+pub fn shine(mut pixels: [u8], look: [f32], w: u64, h: u64, sw: u64, sh: u64, lamp_x: f32, lamp_y: f32, time: f32) {
+    if pixels.len() != w * h * 4 || look.len() != sw * sh * 4 || sw < 8 || sh < 8 { return }
+    let kx = sw.to_f32() / w.to_f32()
+    let ky = sh.to_f32() / h.to_f32()
+    let bend = std.simd.f32x4.from_array([-0.085f32, 0.0f32, 0.085f32, 0.0f32])
+    let waves = std.simd.f32x4.from_array([0.82f32, 1.0f32, 1.19f32, 0.0f32])
+    for y in 0..h {
+        let py = std.f32.clamp((y.to_f32() + 0.5) * ky - 0.5, 0.0, sh.to_f32() - 1.001)
+        let row = py.to_u64()
+        let fy = all(py - row.to_f32())
+        for x in 0..w {
+            let o = (y * w + x) * 4
+            let px = std.f32.clamp((x.to_f32() + 0.5) * kx - 0.5, 0.0, sw.to_f32() - 1.001)
+            let col = px.to_u64()
+            let a = (row * sw + col) * 4
+            let b = a + sw * 4
+            if look[a] + look[a + 4] + look[b] + look[b + 4] < 0.002 {
+                pixels[o] = 0u8; pixels[o + 1] = 0u8; pixels[o + 2] = 0u8; pixels[o + 3] = 255u8
+                continue
+            }
+            let fx = all(px - col.to_f32())
+            let a0 = std.simd.f32x4.load_slice(look, a)
+            let b0 = std.simd.f32x4.load_slice(look, b)
+            let top = a0 + (std.simd.f32x4.load_slice(look, a + 4) - a0) * fx
+            let low = b0 + (std.simd.f32x4.load_slice(look, b + 4) - b0) * fx
+            let here = top + (low - top) * fy
+            let d = std.simd.f32x4.lane(here, 0)
+            let nx = std.simd.f32x4.lane(here, 1)
+            let ny = std.simd.f32x4.lane(here, 2)
+            if nx * nx + ny * ny < 0.0012 {        // flat glass looks straight back into the dark
+                pixels[o] = 0u8; pixels[o + 1] = 0u8; pixels[o + 2] = 0u8; pixels[o + 3] = 255u8
+                continue
+            }
+            let nz = 1.0 / std.f32.sqrt(1.0 + nx * nx + ny * ny)
+            let edge = 1.0 - nz
+            let key = all((nx * lamp_x + ny * lamp_y) * nz) + bend
+            let side = all((nx * lamp_y * 0.9 - ny * lamp_x * 0.35) * nz) + bend
+            let film = wave4(waves * all(d * 1.55 + edge * 0.9 + time * 0.03)) * all(0.95 * edge * edge)
+            // One big soft window, a thin strip next to it, a lamp to the side and a low light behind.
+            let seen = lamp4(key, 0.36, 0.36, 0.13) * all(1.1) + lamp4(key, 0.12, 0.15, 0.07) * all(0.32) + lamp4(side, 0.28, 0.24, 0.11) * all(0.42) + lamp4(all(0.0) - key, 0.32, 0.28, 0.13) * all(0.5)
+            let glow = std.simd.f32x4.sqrt(std.simd.f32x4.clamp((film + seen) * all(std.num.min(d * 5.0, 1.0)), 0.0, 1.0)) * all(255.0)
+            pixels[o] = std.simd.f32x4.lane(glow, 0).to_u8()
+            pixels[o + 1] = std.simd.f32x4.lane(glow, 1).to_u8()
+            pixels[o + 2] = std.simd.f32x4.lane(glow, 2).to_u8()
+            pixels[o + 3] = 255u8
+        }
+    }
+}
+
+@export("drip_wipe")
+pub fn drip_wipe(mut s: [f32], w: u32, h: u32) { wipe(mut s, w.to_u64(), h.to_u64()) }
+
+@export("drip_lanes")
+pub fn drip_lanes(mut s: [f32], shape: [f32], mut work: [f32], w: u32, h: u32, seed: u32, way: u32, size: f32, grip: f32) {
+    lanes(mut s, shape, mut work, w.to_u64(), h.to_u64(), seed.to_u64(), way.to_u64() % 4, size, grip)
+}
+
+@export("drip_letters")
+pub fn drip_letters(ink: [u8], mut shape: [f32], mut work: [f32], w: u32, h: u32, size: f32) { letters(ink, mut shape, mut work, w.to_u64(), h.to_u64(), size) }
+
+@export("drip_swell")
+pub fn drip_swell(mut s: [f32], shape: [f32], much: f32) { swell(mut s, shape, much) }
+
+@export("drip_thin")
+pub fn drip_thin(mut s: [f32], w: u32, h: u32, keep: f32) { thin(mut s, w.to_u64(), h.to_u64(), keep) }
+
+@export("drip_pour")
+pub fn drip_pour(mut s: [f32], w: u32, h: u32, x: f32, y: f32, size: f32, much: f32) { pour(mut s, w.to_u64(), h.to_u64(), x, y, size, much) }
+
+@export("drip_melt")
+pub fn drip_melt(mut s: [f32], mut out: [f32], mut look: [f32], w: u32, h: u32, dt: f32, down_x: f32, down_y: f32, runny: f32, size: f32) {
+    melt(mut s, mut out, mut look, w.to_u64(), h.to_u64(), dt, down_x, down_y, runny, size)
+}
+
+@export("drip_shine")
+pub fn drip_shine(mut pixels: [u8], look: [f32], w: u32, h: u32, sw: u32, sh: u32, lamp_x: f32, lamp_y: f32, time: f32) {
+    shine(mut pixels, look, w.to_u64(), h.to_u64(), sw.to_u64(), sh.to_u64(), lamp_x, lamp_y, time)
+}
+
+/// Keeps every export in the build.
+@export("drip_root")
+pub fn root(flag: u32) -> u32 {
+    if flag == 1 {
+        let s = Vec.filled<f32>(64 * PLANES, 0.0)
+        let out = Vec.filled<f32>(256, 0.0)
+        let look = Vec.filled<f32>(256, 0.0)
+        let picture = Vec.filled<u8>(256, 0u8)
+        drip_wipe(mut s, 8u32, 8u32)
+        let shape = Vec.filled<f32>(64, 0.0)
+        let work = Vec.filled<f32>(64, 0.0)
+        let ink = Vec.filled<u8>(64, 0u8)
+        drip_letters(ink, mut shape, mut work, 8u32, 8u32, 100.0)
+        drip_lanes(mut s, shape, mut work, 8u32, 8u32, 1u32, 0u32, 100.0, 0.9)
+        drip_swell(mut s, shape, 1.0)
+        drip_thin(mut s, 8u32, 8u32, 0.5)
+        drip_pour(mut s, 8u32, 8u32, 4.0, 4.0, 3.0, 1.0)
+        drip_melt(mut s, mut out, mut look, 8u32, 8u32, 0.016, 0.0, 1.0, 1.0, 100.0)
+        drip_shine(mut picture, look, 8u32, 8u32, 8u32, 8u32, 0.5, 0.5, 0.0)
+        let was = Vec.filled<u8>(64, 0u8)
+        let now = Vec.filled<u8>(64, 0u8)
+        let spill = Vec.filled<f32>(60, 0.0)
+        let dots = Vec.filled<u8>(16, 0u8)
+        let crowd = Vec.filled<f32>(32, 0.0)
+        sand.drip_sand(mut dots, mut crowd, 4u32)
+        silt.logx_silt(mut picture, was, mut now, mut spill, dots, out, 8u32, 8u32, 8u32, 8u32, 0.5, 1.0, 0.016, 0u32, 2u32)
+    }
+    flag
+}
+
+priv fn total(s: [f32], n: u64) -> f32 { let t = 0.0f32; for i in 0..n { t += s[i] }; t }
+
+test "a drop runs down, and none of it goes missing on the way" {
+    let w = 48u64; let h = 64u64; let n = w * h
+    let s = Vec.filled<f32>(n * PLANES, 0.0); let out = Vec.filled<f32>(n * 4, 0.0); let look = Vec.filled<f32>(n * 4, 0.0)
+    let none = Vec.filled<f32>(n, 0.0); let work = Vec.filled<f32>(n, 0.0)
+    lanes(mut s, none, mut work, w, h, 3, 0, 100.0, 0.9)
+    pour(mut s, w, h, 24.0, 16.0, 8.0, 1.0)
+    let before = total(s, n)
+    let low_before = 0.0f32
+    for y in 24..h { for x in 0..w { low_before += s[y * w + x] } }
+    for _ in 0..60 { melt(mut s, mut out, mut look, w, h, 0.016, 0.0, 1.0, 1.0, 100.0) }
+    let low_after = 0.0f32
+    for y in 24..h { for x in 0..w { low_after += s[y * w + x] } }
+    assert (total(s, n) - before).abs() < before * 0.01
+    assert low_after > low_before
+}
+
+test "clean glass stays clean" {
+    let w = 32u64; let h = 32u64; let n = w * h
+    let s = Vec.filled<f32>(n * PLANES, 0.0); let out = Vec.filled<f32>(n * 4, 0.0); let look = Vec.filled<f32>(n * 4, 0.0)
+    let none = Vec.filled<f32>(n, 0.0); let work = Vec.filled<f32>(n, 0.0)
+    lanes(mut s, none, mut work, w, h, 1, 0, 100.0, 0.9)
+    for _ in 0..30 { melt(mut s, mut out, mut look, w, h, 0.016, 0.0, 1.0, 1.0, 100.0) }
+    assert total(s, n) == 0.0
+}
+
+test "a thin film sticks" {
+    let w = 32u64; let h = 48u64; let n = w * h
+    let s = Vec.filled<f32>(n * PLANES, 0.0); let out = Vec.filled<f32>(n * 4, 0.0); let look = Vec.filled<f32>(n * 4, 0.0)
+    let none = Vec.filled<f32>(n, 0.0); let work = Vec.filled<f32>(n, 0.0)
+    lanes(mut s, none, mut work, w, h, 2, 0, 100.0, 0.9)
+    for y in 10..20 { for x in 8..24 { s[y * w + x] = FILM * 0.8 } }
+    for _ in 0..120 { melt(mut s, mut out, mut look, w, h, 0.016, 0.0, 1.0, 1.0, 100.0) }
+    let below = 0.0f32
+    for y in 21..h { for x in 0..w { below += s[y * w + x] } }
+    assert below < 0.0001
+}
+
+test "however much you pour, the numbers stay sane" {
+    let w = 48u64; let h = 48u64; let n = w * h
+    let s = Vec.filled<f32>(n * PLANES, 0.0); let out = Vec.filled<f32>(n * 4, 0.0); let look = Vec.filled<f32>(n * 4, 0.0)
+    let none = Vec.filled<f32>(n, 0.0); let work = Vec.filled<f32>(n, 0.0)
+    lanes(mut s, none, mut work, w, h, 9, 3, 100.0, 0.9)
+    for turn in 0..200 {
+        for i in 0..n { if i % w > 4 && i % w < 30 { s[i] = std.num.max(s[i], 1.25) } }
+        melt(mut s, mut out, mut look, w, h, 0.033, 0.9, 0.4, 4.0, 100.0)
+    }
+    let most = 0.0f32
+    for i in 0..n { most = std.num.max(most, s[i]) }
+    assert most < 30.0
+    assert total(s, n) >= 0.0
+}
+
+test "a word keeps its shape: liquid holds back above a letter and runs below it" {
+    let w = 48u64; let h = 96u64; let n = w * h
+    let s = Vec.filled<f32>(n * PLANES, 0.0); let work = Vec.filled<f32>(n, 0.0); let shape = Vec.filled<f32>(n, 0.0)
+    for y in 40..48 { for x in 0..w { shape[y * w + x] = 1.0 } }
+    lanes(mut s, shape, mut work, w, h, 5, 0, 100.0, 0.0)
+    let loose = 0.0f32; let loose_low = 0.0f32
+    for x in 0..w { loose += s[n * SLICK + 10 * w + x]; loose_low += s[n * SLICK + 60 * w + x] }
+    lanes(mut s, shape, mut work, w, h, 5, 0, 100.0, 0.9)
+    let kept = 0.0f32; let kept_low = 0.0f32
+    for x in 0..w { kept += s[n * SLICK + 10 * w + x]; kept_low += s[n * SLICK + 60 * w + x] }
+    assert kept < loose * 0.2
+    assert (kept_low - loose_low).abs() < 0.001
+}

@@ -1,0 +1,8 @@
+/// Drip: black glass that melts. The wax, the rainbow and the sand are all worked out here.
+Package {
+    name: "drip"
+    src: "."
+    entry: "drip.root"
+    caps: []
+    ffi: Ffi { symbols: ["drip_*", "logx_*"] }
+}

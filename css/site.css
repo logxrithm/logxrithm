@@ -167,3 +167,4 @@ footer .mail{display:inline-block;font-size:clamp(23px,5.4vw,84px);font-weight:7
 
 /* Dots only: the photo itself isn't on this site */
 .me figure{margin:clamp(24px,3vw,44px) 0 0;width:320px;max-width:100%}.me img{display:block;width:100%;height:auto;image-rendering:pixelated}.me figcaption{margin-top:10px;font-size:16px;color:#b9bec9}
+@media(max-width:480px){.hero nav a[href="#made"]{display:none}} /* five links don't fit on one line of a phone */

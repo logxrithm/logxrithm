@@ -16,6 +16,9 @@ There's no build step. What's in this folder is what gets served.
 | `js/light.js` | The shader: lamps, black glass, eight patterns, fourteen shapes and the sand |
 | `js/engine.js` | Loads the Blood engine |
 | `engine/` | The Blood source, its tests and the compiled `logx.wasm` |
+| `labs/` | The Labs shelf, with one folder for each piece. `labs.css` is shared |
+| `labs/drip/` | Drip. `drip.js` handles the letters, the mouse and the buttons. `engine/drip.blood` does the melting and the light |
+| `labs/lava-lamp/` | Lava lamp sunset, all in `sunset.js` |
 | `mark.png`, `favicon.png`, `apple-touch-icon.png` | The glass logo for the corner, for browser tabs and for phone home screens |
 | `mark.svg`, `mark-flat.svg` | The older flat logo, in color and in one color, for print or anywhere glass will not work |
 | `fonts/` | Space Grotesk and JetBrains Mono, both under the SIL Open Font License |
@@ -39,6 +42,12 @@ Only needed after changing `engine/logx.blood`. It uses Blood 0.0.25, Clang and 
     cd engine
     blood test
     blood build logx.root --emit cdylib --target wasm32-unknown-unknown -o logx.wasm
+
+Drip has its own engine, built the same way:
+
+    cd labs/drip/engine
+    blood test
+    blood build drip.root --emit cdylib --target wasm32-unknown-unknown -o drip.wasm
 
 ## How a frame is made
 

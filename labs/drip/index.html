@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Drip, by Logxrithm</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Type a word and watch it melt.">
+<meta name="theme-color" content="#0a0a0c">
+<meta property="og:title" content="Drip, by Logxrithm">
+<meta property="og:description" content="Type a word and watch it melt.">
+<meta property="og:image" content="https://logxrithm.com/labs/drip/still.jpg">
+<link rel="icon" href="../../favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="stylesheet" href="../../css/site.css">
+<link rel="stylesheet" href="../labs.css">
+</head>
+<body>
+<a class="skip" href="#say">Skip to the controls</a>
+<header class="bar">
+  <a class="mark" href="../../" aria-label="Logxrithm, home"><img src="../../mark.png" alt="" width="44" height="44"></a>
+  <nav aria-label="Main">
+    <a href="../">Labs</a>
+    <a href="../../#work">Work</a>
+    <a href="../../#contact">Contact</a>
+  </nav>
+</header>
+
+<main>
+<section class="piece-stage" aria-labelledby="name">
+  <div class="stage" id="stage"><canvas id="drip" role="img" aria-label="A word in black glass, dripping."></canvas></div>
+  <div class="under">
+    <div>
+      <h1 id="name">Drip</h1>
+      <p>Type a word, or draw one on the glass. Gravity does the rest.</p>
+      <p class="sorry">Your browser couldn't start the engine, so here's a picture of it.</p>
+    </div>
+    <div class="mixer">
+      <form class="say"><input id="say" type="text" maxlength="40" placeholder="Type something" aria-label="Word to melt" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"></form>
+      <label for="runny"><span>Thick</span>
+        <input id="runny" type="range" min="0" max="1" step="0.01" value=".5" aria-label="Thick to runny" aria-valuetext="Runny">
+        <span>Runny</span></label>
+      <div class="options">
+        <button class="option" id="turn" type="button" aria-label="Turn the glass. It runs down now."><svg viewBox="0 0 11 11" aria-hidden="true"><path d="M4 1h3v5h3v1H9v1H8v1H7v1H4V9H3V8H2V7H1V6h3z"/></svg><span>Turn</span></button>
+        <button class="option" id="wipe" type="button" aria-label="Wipe the glass clean"><svg viewBox="0 0 11 11" aria-hidden="true"><path d="M1 1h9v3H1zM5 4h1v6H5z"/></svg><span>Wipe</span></button>
+        <button class="option" id="hold" type="button" data-held="false"><svg viewBox="0 0 11 11" aria-hidden="true"><path class="stop" d="M2 1h2v9H2zM7 1h2v9H7z"/><path class="play" d="M2 1h2v1h2v1h2v2h1v1H8v2H6v1H4v1H2z"/></svg><span>Hold</span></button>
+        <button class="option" id="save" type="button" aria-label="Save a picture"><svg viewBox="0 0 11 11" aria-hidden="true"><path d="M1 1h9v9H1zM2 2v7h7V2zM3 6h1V5h1v1h1V4h1v1h1v3H3z" fill-rule="evenodd"/></svg><span>Save</span></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="how">
+  <div>
+    <h2>Nobody drew those drips</h2>
+    <p>Every spot on the glass knows how deep the liquid is there. Deep liquid runs. Thin liquid sticks. Some lanes are a little slicker than others, so the drips crowd into those, and it never goes the same way twice.</p>
+    <p>The melting, the light and the sand are all written in Blood, a very new language. JavaScript only hands over the letters, your finger and which way is down.</p>
+  </div>
+  <figure>
+<pre tabindex="0" role="region" aria-label="Part of Drip, in Blood"><code><em>// The film nearest the glass doesn't move.</em>
+<em>// Only what's on top of it runs.</em>
+let free = max(depth - <b>FILM</b>, 0.0)
+let speed = free * free * slick * runny
+
+<em>// Drips are greedy: liquid also slides sideways,</em>
+<em>// toward whichever lane runs fastest.</em>
+let pull = (slick_right - slick_left) * free * free * <b>GREED</b></code></pre>
+    <figcaption>The heart of it, trimmed a little. Twice as deep runs four times as fast, which is why drips happen at all.</figcaption>
+  </figure>
+</section>
+
+<p class="next">Next in Labs <a href="../lava-lamp/">Lava lamp sunset</a></p>
+</main>
+
+<footer id="contact">
+  <h2>Say hello</h2>
+  <a class="mail" href="mailto:Logxrithm@gmail.com">Logxrithm@gmail.com</a>
+  <div class="end"><span>© 2026 Logxrithm, Tucson, Arizona</span><span><a href="../../">Back to the front page</a></span></div>
+</footer>
+<script type="module" src="drip.js"></script>
+</body>
+</html>

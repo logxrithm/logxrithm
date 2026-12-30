@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Logxrithm Labs</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Experiments by Logxrithm. Things that melt, mostly.">
+<meta name="theme-color" content="#0a0a0c">
+<meta property="og:title" content="Logxrithm Labs">
+<meta property="og:description" content="Experiments by Logxrithm. Things that melt, mostly.">
+<meta property="og:image" content="https://logxrithm.com/labs/drip/still.jpg">
+<link rel="icon" href="../favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../css/site.css">
+<link rel="stylesheet" href="labs.css">
+</head>
+<body>
+<header class="bar">
+  <a class="mark" href="../" aria-label="Logxrithm, home"><img src="../mark.png" alt="" width="44" height="44"></a>
+  <nav aria-label="Main">
+    <a href="./" aria-current="page">Labs</a>
+    <a href="../#work">Work</a>
+    <a href="../#contact">Contact</a>
+  </nav>
+</header>
+
+<main class="shelf">
+  <h1>Labs</h1>
+  <p>Where I try things. They melt, mostly.</p>
+  <ul>
+    <li>
+      <div class="tile" id="stage"><canvas id="drip" aria-hidden="true"></canvas></div>
+      <h2><a href="drip/">Drip</a></h2>
+      <p>Type a word and watch it melt.</p>
+    </li>
+    <li>
+      <div class="tile"><canvas id="sunset" data-tile aria-hidden="true"></canvas></div>
+      <h2><a href="lava-lamp/">Lava lamp sunset</a></h2>
+      <p>A sky you can smear.</p>
+    </li>
+  </ul>
+</main>
+
+<footer id="contact">
+  <h2>Say hello</h2>
+  <a class="mail" href="mailto:Logxrithm@gmail.com">Logxrithm@gmail.com</a>
+  <div class="end"><span>© 2026 Logxrithm, Tucson, Arizona</span><span><a href="../">Back to the front page</a></span></div>
+</footer>
+<script type="module" src="drip/drip.js"></script>
+<script type="module" src="lava-lamp/sunset.js"></script>
+</body>
+</html>
