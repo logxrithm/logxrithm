@@ -98,10 +98,10 @@ section{padding:clamp(64px,9vw,140px) var(--gutter)}
 
 /* Projects. The words come from js/projects.js */
 .projects h2{margin-bottom:clamp(28px,4vw,56px)}
-.projects ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(36px,4vw,64px) clamp(18px,2.4vw,36px)}
-.projects .art{height:auto;aspect-ratio:4/3;margin-bottom:18px}
+.projects ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(40px,5vw,80px) clamp(18px,2.4vw,36px)}
+.projects .art{height:auto;aspect-ratio:16/10;margin-bottom:18px}
 .projects .art img{width:100%;height:100%;object-fit:cover;display:block}
-.projects h3{font-size:24px}
+.projects h3{font-size:clamp(24px,2.2vw,32px)}
 .projects p{margin-top:8px;color:var(--titanium-light)}
 .projects .kind{margin-top:6px;color:var(--titanium-light)}
 .tag{position:absolute;left:12px;top:12px;background:var(--paper);color:var(--obsidian);font-weight:600;font-size:15px;line-height:1;padding:8px 10px}
@@ -155,7 +155,6 @@ footer .mail{display:inline-block;font-size:clamp(23px,5.4vw,84px);font-weight:7
   .areas,.areas article:first-child{grid-template-columns:minmax(0,1fr)}
   .areas .art{height:78vw}
   .areas .words,.areas article:first-child .words{padding-block:26px 56px}
-  .projects ul{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:560px){.lane button.caught{white-space:normal;font-size:19px;line-height:1.15;text-align:left}.projects ul{grid-template-columns:minmax(0,1fr)}}
 /* Small or zoomed-in screens get a little shade behind the menu, or behind everything if it's very short */

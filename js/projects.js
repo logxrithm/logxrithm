@@ -14,10 +14,25 @@ const projects = [
     title: 'PocketDither PD-1',
     kind: 'Software',
     text: 'A pocket machine that turns photos into dots. 33 dithering styles, seven cartridges, and it works with the Wi-Fi off.',
+    image: 'images/pd1.jpg',
+    alt: 'Three PD-1 machines side by side, black, warm grey and pink, each with a picture made of dots on its screen.',
   },
-  { title: 'Next app', kind: 'Software', text: 'What it does, who it helps, and the one thing it does better than anything else.', placeholder: true },
-  { title: 'TouchDesigner piece', kind: 'Digital media', text: 'What it reacts to, and what it was like to stand in front of it.', placeholder: true },
-  { title: 'Design or motion piece', kind: 'Digital media', text: 'The idea, the tools, and what changed along the way.', placeholder: true },
+  {
+    title: 'Drip',
+    kind: 'Digital media',
+    text: 'Type a word and watch it melt. Black glass, real gravity, no two drips the same.',
+    link: 'labs/drip/',
+    image: 'labs/drip/still.jpg',
+    alt: 'The word drip in black glass with rainbow edges, melting down the screen.',
+  },
+  {
+    title: 'Lava lamp sunset',
+    kind: 'Digital media',
+    text: 'A sunset made of sand. Drag across the sky and it smears like warm wax.',
+    link: 'labs/lava-lamp/',
+    image: 'labs/lava-lamp/still.png',
+    alt: 'A gold sun melting over a purple sea, drawn in dots.',
+  },
   {
     title: 'Kali',
     kind: '3D printing',
@@ -26,7 +41,6 @@ const projects = [
     image: 'images/figure-4-patina.jpg',
     alt: 'The Kali statue held in a hand, brown copper with blue-green patina in the creases.',
   },
-  { title: 'Printed object', kind: '3D printing', text: 'What it is, what it is made of, and how many tries it took.', placeholder: true },
 ];
 
 const list = document.getElementById('projects');
