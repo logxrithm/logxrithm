@@ -13,7 +13,7 @@ const projects = [
   {
     title: 'PocketDither PD-1',
     kind: 'Software',
-    text: 'A pretend handheld that turns photos into dots. 33 dithering styles, seven cartridges, and it works with the Wi-Fi off.',
+    text: 'A pocket machine that turns photos into dots. 33 dithering styles, seven cartridges, and it works with the Wi-Fi off.',
   },
   { title: 'Next app', kind: 'Software', text: 'What it does, who it helps, and the one thing it does better than anything else.', placeholder: true },
   { title: 'TouchDesigner piece', kind: 'Digital media', text: 'What it reacts to, and what it was like to stand in front of it.', placeholder: true },
