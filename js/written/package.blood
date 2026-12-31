@@ -1,0 +1,8 @@
+/// Written: the last line on every page, in the language it's named after.
+Package {
+    name: "written"
+    src: "."
+    entry: "written.root"
+    caps: []
+    ffi: Ffi { symbols: ["written_*"] }
+}

@@ -1,0 +1,219 @@
+/// Molten: a figure in liquid copper.
+///
+/// The copper wells up inside her and runs. Where it moves it's fresh: smooth, bright and hot. Where it sits still it
+/// cools, her carving shows through, and the deep folds turn green. That's what copper does, only slower.
+namespace molten
+
+/// Copper keeps coming from inside her outline, and what has dripped off slowly dries up below.
+/// `shape` is how much of each spot is her, 0 to 1. `dry` is how much of the rest is left after this frame.
+pub fn feed(mut s: [f32], shape: [f32], much: f32, dry: f32) {
+    let n = shape.len()
+    if s.len() < n { return }
+    let keep = std.f32.clamp(dry, 0.0, 1.0)
+    for i in 0..n {
+        let inside = shape[i]
+        let full = inside * much
+        s[i] = if inside > 0.35 { std.num.max(s[i], full) } else { if s[i] < 0.004 { 0.0 } else { s[i] * keep } }
+    }
+}
+
+/// The same number every time for the same spot, but no pattern you could see.
+priv fn chance(x: u64, y: u64, seed: u64) -> f32 {
+    let n = (x * 7919 + y * 104729 + seed * 1299709) % 2147483647
+    n = n * 48271 % 2147483647
+    n = n * 48271 % 2147483647
+    (n % 65536).to_f32() / 65536.0
+}
+
+priv fn bumps(x: f32, y: f32, seed: u64) -> f32 {
+    let cx = x.to_u64()
+    let cy = y.to_u64()
+    let fx = ease(x - cx.to_f32())
+    let fy = ease(y - cy.to_f32())
+    let top = mix(chance(cx, cy, seed), chance(cx + 1, cy, seed), fx)
+    let low = mix(chance(cx, cy + 1, seed), chance(cx + 1, cy + 1, seed), fx)
+    mix(top, low, fy)
+}
+
+/// Where the copper likes to run. It wanders, it finds the folds in her carving, and it leaves her face alone.
+/// `relief` is her carving at the liquid's own size, 0 in the folds and 1 on top. `face` is a spot to keep clear.
+pub fn channels(mut s: [f32], shape: [f32], relief: [f32], w: u64, h: u64, size: f32, seed: u64, face_x: f32, face_y: f32, face_r: f32) {
+    let n = w * h
+    if s.len() != n * drip.PLANES || shape.len() != n || relief.len() != n { return }
+    let wide = std.num.max(size * 0.13, 4.0)
+    for y in 0..h {
+        for x in 0..w {
+            let i = y * w + x
+            // A slow sideways wander, so nothing runs ruler-straight.
+            let sway = (bumps(x.to_f32() / (wide * 3.0) + 40.0, y.to_f32() / (wide * 2.6), seed + 3) - 0.5) * 2.6
+            let c = bumps(x.to_f32() / wide + sway + 8.0, y.to_f32() / (wide * 9.0), seed)
+            let slick = 0.02 + 4.6 * c * c * c * c * c
+            let her = std.f32.clamp(shape[i], 0.0, 1.0)
+            let fold = std.f32.clamp(1.25 - relief[i] * 1.5, 0.12, 1.0)
+            let dx = (x.to_f32() - face_x) / face_r
+            let dy = (y.to_f32() - face_y) / face_r
+            let clear = ease((dx * dx + dy * dy * 0.7 - 0.6) * 0.8)
+            s[n * 5 + i] = mix(slick, slick * fold * 0.3, her) * (0.02 + 0.98 * clear)
+        }
+    }
+}
+
+@inline
+priv fn mix(a: f32, b: f32, t: f32) -> f32 { a + (b - a) * t }
+
+@inline
+priv fn ease(v: f32) -> f32 { let t = std.f32.clamp(v, 0.0, 1.0); t * t * (3.0 - 2.0 * t) }
+
+/// Four stops from shadow to glint.
+@inline
+priv fn ramp(t: f32, a: f32, b: f32, c: f32, d: f32) -> f32 {
+    let u = std.f32.clamp(t, 0.0, 1.0) * 3.0
+    if u < 1.0 { return mix(a, b, u) }
+    if u < 2.0 { return mix(b, c, u - 1.0) }
+    mix(c, d, u - 2.0)
+}
+
+/// Lights the metal. `skin` is her, one pixel to a dot: outline, relief and patina in red, green and blue.
+/// `look` is the liquid's height and slope and `flow` where it came from and how fast it's going, both sw * sh.
+/// `age` remembers, for every dot, how lately copper ran there: 1 is just now. `wave` is how far down a fresh coat has
+/// washed, 0 at the crown and 1 at the floor. `green` is how much shorter `age` gets each frame.
+pub fn metal(mut pixels: [u8], mut age: [f32], skin: [u8], look: [f32], flow: [f32], w: u64, h: u64, sw: u64, sh: u64, lamp_x: f32, lamp_y: f32, wave: f32, green_up: f32) {
+    if age.len() != w * h { return }
+    if pixels.len() != w * h * 4 || skin.len() != w * h * 4 || look.len() != sw * sh * 4 || flow.len() != sw * sh * 4 { return }
+    let kx = sw.to_f32() / w.to_f32()
+    let ky = sh.to_f32() / h.to_f32()
+    for y in 0..h {
+        let py = std.f32.clamp((y.to_f32() + 0.5) * ky - 0.5, 0.0, sh.to_f32() - 1.001)
+        let row = py.to_u64()
+        let fy = py - row.to_f32()
+        for x in 0..w {
+            let o = (y * w + x) * 4
+            let px = std.f32.clamp((x.to_f32() + 0.5) * kx - 0.5, 0.0, sw.to_f32() - 1.001)
+            let col = px.to_u64()
+            let fx = px - col.to_f32()
+            let a = (row * sw + col) * 4
+            let b = a + sw * 4
+            let k0 = (1.0 - fx) * (1.0 - fy)
+            let k1 = fx * (1.0 - fy)
+            let k2 = (1.0 - fx) * fy
+            let k3 = fx * fy
+            let deep = look[a] * k0 + look[a + 4] * k1 + look[b] * k2 + look[b + 4] * k3
+            // Quartz: cold and clear, and the copper goes round it.
+            if skin[o + 2] > 215u8 && skin[o] < 120u8 {
+                let q = skin[o + 1].to_f32() / 255.0
+                let up = if y > 0 { skin[o + 1 - w * 4].to_f32() / 255.0 } else { q }
+                let ago = if x > 0 { skin[o - 3].to_f32() / 255.0 } else { q }
+                let cut = (q - up) * 1.6 + (q - ago) * 1.6
+                let v = 0.1 + q * 0.9 + cut
+                pixels[o] = std.f32.clamp((v * 0.9 + std.num.max(cut, 0.0)) * 255.0, 0.0, 255.0).to_u8()
+                pixels[o + 1] = std.f32.clamp((v * 0.98) * 255.0, 0.0, 255.0).to_u8()
+                pixels[o + 2] = std.f32.clamp((v * 1.12 + 0.05) * 255.0, 0.0, 255.0).to_u8()
+                pixels[o + 3] = 255u8
+                continue
+            }
+            if deep < 0.02 { pixels[o] = 0u8; pixels[o + 1] = 0u8; pixels[o + 2] = 0u8; pixels[o + 3] = 255u8; continue }
+            let nx = look[a + 1] * k0 + look[a + 5] * k1 + look[b + 1] * k2 + look[b + 5] * k3
+            let ny = look[a + 2] * k0 + look[a + 6] * k1 + look[b + 2] * k2 + look[b + 6] * k3
+            let vx = flow[a + 2] * k0 + flow[a + 6] * k1 + flow[b + 2] * k2 + flow[b + 6] * k3
+            let vy = flow[a + 3] * k0 + flow[a + 7] * k1 + flow[b + 3] * k2 + flow[b + 7] * k3
+            let her = skin[o].to_f32() / 255.0
+            let relief = skin[o + 1].to_f32() / 255.0
+            // Running metal hides the carving under it.
+            let speed = std.f32.sqrt(vx * vx + vy * vy) / sh.to_f32()
+            let fresh = std.num.max(ease(speed * 9.0 - 0.12), 1.0 - ease(her * 1.4))
+            // The fresh coat: a fat rolling lip, ragged like anything poured.
+            let ragged = bumps(x.to_f32() / w.to_f32() * 9.0 + 3.0, wave * 3.0 + 2.0, 11) * 0.78 + bumps(x.to_f32() / w.to_f32() * 25.0 + 3.0, wave * 4.0 + 2.0, 12) * 0.22
+            let past = (wave * 1.5 - 0.1 - ragged * 0.34 - y.to_f32() / h.to_f32()) * 22.0
+            let lip = if past > 0.0 && past < 1.0 { past * (1.0 - past) * 4.0 } else { 0.0 }
+            let seen = std.num.max(age[y * w + x] - green_up, std.num.max(fresh, if past > 0.0 && past < 6.0 { 1.0 } else { 0.0 }))
+            age[y * w + x] = std.num.max(seen, 0.0)
+            fresh = std.num.max(fresh, ease(seen * 1.25))
+            let still = 1.0 - fresh
+            if lip > 0.0 { ny += (0.5 - past) * 3.2 }
+            let bare = 1.0 - std.num.max(std.f32.clamp(speed * 9.0 - 0.12, 0.0, 1.0), lip * 0.8)
+            // A stream stands a little proud of her, so its sides catch the light.
+            let near = std.f32.sqrt(flow[a + 2] * flow[a + 2] + flow[a + 3] * flow[a + 3])
+            let next = std.f32.sqrt(flow[a + 6] * flow[a + 6] + flow[a + 7] * flow[a + 7])
+            nx += (near - next) / sh.to_f32() * 26.0
+            if x > 0 && x + 1 < w && y > 0 && y + 1 < h {
+                let gx = (skin[o - 3].to_f32() - skin[o + 5].to_f32()) / 255.0
+                let gy = (skin[o + 1 - w * 4].to_f32() - skin[o + 1 + w * 4].to_f32()) / 255.0
+                nx += gx * 2.2 * bare
+                ny += gy * 2.2 * bare
+            }
+            let nz = 1.0 / std.f32.sqrt(1.0 + nx * nx + ny * ny)
+            let facing = (nx * lamp_x + ny * lamp_y) * nz
+            let side = (nx * lamp_y - ny * lamp_x * 0.6) * nz
+            // A big warm window, a thin strip beside it, and a low light from behind.
+            let glint = ease((facing - 0.36) * 5.0) * ease((0.82 - facing) * 7.0)
+            let strip = ease((facing - 0.08) * 12.0) * ease((0.22 - facing) * 12.0) * 0.45 + ease((side - 0.35) * 5.0) * 0.35
+            let back = ease((0.0 - facing - 0.4) * 4.0) * 0.3
+            let tone = 0.13 + 0.2 * nz + facing * 0.24 + (relief - 0.42) * (0.34 + 0.28 * still) * bare + 0.07 * fresh + glint * (0.34 + 0.3 * fresh) + strip * (0.3 + 0.4 * fresh) + back
+            let r = ramp(tone, 14.0, 138.0, 240.0, 255.0)
+            let g = ramp(tone, 3.0, 46.0, 128.0, 244.0)
+            let c = ramp(tone, 6.0, 20.0, 74.0, 220.0)
+            // Hot where it's moving fastest.
+            let heat = ease(speed * 9.0 - 0.7) * 0.5
+            r = mix(r, 255.0, heat * 0.75)
+            g = mix(g, 168.0 + 70.0 * glint, heat * 0.6)
+            c = mix(c, 40.0 + 120.0 * glint, heat * 0.5)
+            // Old copper goes green in the folds.
+            let old = skin[o + 2].to_f32() / 255.0 * still * still * std.f32.clamp(her * 1.5 - 0.5, 0.0, 1.0)
+            let green = std.f32.clamp(old * 1.7, 0.0, 0.92)
+            r = mix(r, ramp(tone + 0.1, 2.0, 22.0, 96.0, 210.0), green)
+            g = mix(g, ramp(tone + 0.1, 16.0, 104.0, 206.0, 255.0), green)
+            c = mix(c, ramp(tone + 0.1, 20.0, 100.0, 184.0, 240.0), green)
+            let edge = std.num.min(deep * 3.5, 1.0)
+            pixels[o] = std.f32.clamp(r * edge, 0.0, 255.0).to_u8()
+            pixels[o + 1] = std.f32.clamp(g * edge, 0.0, 255.0).to_u8()
+            pixels[o + 2] = std.f32.clamp(c * edge, 0.0, 255.0).to_u8()
+            pixels[o + 3] = 255u8
+        }
+    }
+}
+
+@export("molten_feed")
+pub fn molten_feed(mut s: [f32], shape: [f32], much: f32, dry: f32) { feed(mut s, shape, much, dry) }
+
+@export("molten_channels")
+pub fn molten_channels(mut s: [f32], shape: [f32], relief: [f32], w: u32, h: u32, size: f32, seed: u32, face_x: f32, face_y: f32, face_r: f32) {
+    channels(mut s, shape, relief, w.to_u64(), h.to_u64(), size, seed.to_u64(), face_x, face_y, face_r)
+}
+
+@export("molten_metal")
+pub fn molten_metal(mut pixels: [u8], mut age: [f32], skin: [u8], look: [f32], flow: [f32], w: u32, h: u32, sw: u32, sh: u32, lamp_x: f32, lamp_y: f32, wave: f32, green_up: f32) {
+    metal(mut pixels, mut age, skin, look, flow, w.to_u64(), h.to_u64(), sw.to_u64(), sh.to_u64(), lamp_x, lamp_y, wave, green_up)
+}
+
+@export("molten_root")
+pub fn root() -> u32 {
+    let s = Vec.filled<f32>(64 * drip.PLANES, 0.0)
+    let shape = Vec.filled<f32>(64, 1.0)
+    let look = Vec.filled<f32>(256, 0.0)
+    let flow = Vec.filled<f32>(256, 0.0)
+    let skin = Vec.filled<u8>(256, 0u8)
+    let pixels = Vec.filled<u8>(256, 0u8)
+    molten_feed(mut s, shape, 0.5, 0.9)
+    molten_channels(mut s, shape, shape, 8u32, 8u32, 40.0, 1u32, 4.0, 4.0, 2.0)
+    molten_metal(mut pixels, mut s, skin, look, flow, 8u32, 8u32, 8u32, 8u32, 0.5, 0.5, 0.5, 0.1)
+    pixels[0].to_u32() + drip.root(0u32)
+}
+
+test "copper fills her and dries up everywhere else" {
+    let s = Vec.filled<f32>(4 * drip.PLANES, 0.2)
+    let shape = Vec.filled<f32>(4, 0.0)
+    shape[1] = 1.0
+    feed(mut s, shape, 0.6, 0.5)
+    assert s[1] == 0.6
+    assert (s[0] - 0.1).abs() < 0.0001
+}
+
+test "bare spots stay black" {
+    let look = Vec.filled<f32>(256, 0.0)
+    let flow = Vec.filled<f32>(256, 0.0)
+    let skin = Vec.filled<u8>(256, 200u8)
+    let pixels = Vec.filled<u8>(256, 9u8)
+    let age = Vec.filled<f32>(64, 0.0)
+    metal(mut pixels, mut age, skin, look, flow, 8, 8, 8, 8, 0.5, 0.5, 2.0, 0.1)
+    for i in 0..64 { assert pixels[i * 4] == 0u8; assert pixels[i * 4 + 3] == 255u8 }
+}

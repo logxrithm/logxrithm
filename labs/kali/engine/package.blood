@@ -1,0 +1,8 @@
+/// Molten: Kali in liquid copper. The flow is Drip's, the sand is Silt. The metal is worked out here.
+Package {
+    name: "molten"
+    src: "."
+    entry: "molten.root"
+    caps: []
+    ffi: Ffi { symbols: ["molten_*", "drip_*", "logx_*"] }
+}

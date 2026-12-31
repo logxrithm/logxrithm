@@ -1,0 +1,8 @@
+/// I C U: an eye with fingers for lashes. The tears are Drip's, the sand is Silt. The rest is worked out here.
+Package {
+    name: "icu"
+    src: "."
+    entry: "icu.root"
+    caps: []
+    ffi: Ffi { symbols: ["icu_*", "drip_*", "logx_*"] }
+}

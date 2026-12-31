@@ -1,0 +1,196 @@
+/// Written in Blood. In Blood.
+///
+/// It's a nod to blood-lang.org, so it's in their hand: flat red, tall capitals, edges torn like a rubber stamp. The drips
+/// are ours. The letters themselves never move, so you can always read them. Only the drips do, each in its own time.
+///
+/// Every size below is for type 38 dots tall. `scale` makes it bigger.
+namespace written
+
+@inline
+priv fn ease(v: f32) -> f32 { let t = std.f32.clamp(v, 0.0, 1.0); t * t * (3.0 - 2.0 * t) }
+
+@inline
+priv fn mix(a: f32, b: f32, t: f32) -> f32 { a + (b - a) * t }
+
+/// The same number every time for the same spot, but no pattern you could see.
+priv fn chance(x: u64, seed: u64) -> f32 {
+    let n = (x * 7919 + seed * 1299709 + 13) % 2147483647
+    n = n * 48271 % 2147483647
+    n = n * 48271 % 2147483647
+    (n % 65536).to_f32() / 65536.0
+}
+
+/// Smooth bumps in two directions, -1 to 1.
+priv fn bumps(x: f32, y: f32, seed: u64) -> f32 {
+    let cx = x.to_u64()
+    let cy = y.to_u64()
+    let fx = ease(x - cx.to_f32())
+    let fy = ease(y - cy.to_f32())
+    let top = mix(chance(cx + cy * 131, seed), chance(cx + 1 + cy * 131, seed), fx)
+    let low = mix(chance(cx + cy * 131 + 131, seed), chance(cx + cy * 131 + 132, seed), fx)
+    mix(top, low, fy) * 2.0 - 1.0
+}
+
+/// Joins two shapes with a soft neck, the way liquid does. Both are depths: above 0 is inside.
+@inline
+priv fn join(a: f32, b: f32, soft: f32) -> f32 {
+    let k = std.num.max(soft - (a - b).abs(), 0.0) / soft
+    std.num.max(a, b) + k * k * soft * 0.25
+}
+
+/// How far each dot is from the edge of a letter: above 0 inside, below 0 outside. `ink` is the type, 0 to 255.
+/// One sweep down and one sweep up, each dot asking its neighbors how far they are. Then the edges get torn a little.
+pub fn measure(ink: [u8], mut field: [f32], w: u64, h: u64, scale: f32, seed: u64) {
+    let n = w * h
+    if ink.len() != n || field.len() != n * 2 || w < 3 || h < 3 { return }
+    for i in 0..n {
+        let on = ink[i].to_f32() / 255.0
+        field[i] = if on < 0.5 { 0.0 } else { 999.0 }          // inside: how far out is it?
+        field[n + i] = if on < 0.5 { 999.0 } else { 0.0 }      // outside: how far in?
+    }
+    for k in 0..2u64 {
+        let base = k * n
+        for y in 0..h {
+            for x in 0..w {
+                let i = base + y * w + x
+                let d = field[i]
+                if x > 0 { d = std.num.min(d, field[i - 1] + 1.0) }
+                if y > 0 {
+                    d = std.num.min(d, field[i - w] + 1.0)
+                    if x > 0 { d = std.num.min(d, field[i - w - 1] + 1.4142) }
+                    if x + 1 < w { d = std.num.min(d, field[i - w + 1] + 1.4142) }
+                }
+                field[i] = d
+            }
+        }
+        for yy in 0..h {
+            let y = h - 1 - yy
+            for xx in 0..w {
+                let x = w - 1 - xx
+                let i = base + y * w + x
+                let d = field[i]
+                if x + 1 < w { d = std.num.min(d, field[i + 1] + 1.0) }
+                if y + 1 < h {
+                    d = std.num.min(d, field[i + w] + 1.0)
+                    if x + 1 < w { d = std.num.min(d, field[i + w + 1] + 1.4142) }
+                    if x > 0 { d = std.num.min(d, field[i + w - 1] + 1.4142) }
+                }
+                field[i] = d
+            }
+        }
+    }
+    for i in 0..n { field[n + i] = field[i] - field[n + i] + (if field[i] > 0.0 { 0.0 - 0.5f32 } else { 0.5 }) }
+    // A stamp never prints clean: a slow wobble, and small nicks on top of it.
+    for y in 0..h {
+        for x in 0..w {
+            let u = x.to_f32() / scale
+            let v = y.to_f32() / scale
+            let dx = bumps(u / 13.0, v / 10.0, seed) * 0.42 + bumps(u / 3.4, v / 1.5, seed + 1) * 0.24 + bumps(u / 1.6, v / 0.7, seed + 2) * 0.1
+            let dy = bumps(u / 11.0, v / 12.0, seed + 3) * 0.36 + bumps(u / 1.6, v / 3.6, seed + 4) * 0.2 + bumps(u / 0.8, v / 1.7, seed + 5) * 0.08
+            let sx = std.f32.clamp(x.to_f32() + dx * scale, 0.0, w.to_f32() - 1.001)
+            let sy = std.f32.clamp(y.to_f32() + dy * scale, 0.0, h.to_f32() - 1.001)
+            let cx = sx.to_u64()
+            let cy = sy.to_u64()
+            let fx = sx - cx.to_f32()
+            let i = n + cy * w + cx
+            field[y * w + x] = std.f32.clamp(mix(mix(field[i], field[i + 1], fx), mix(field[i + w], field[i + w + 1], fx), sy - cy.to_f32()), 0.0 - 40.0, 40.0)
+        }
+    }
+}
+
+/// One frame. `line` is where the type sits, in dots from the top. `open` lets the drips out, 0 to 1. `fresh`, 0 to 1, is
+/// someone pointing at it: everything runs further. `color` is 0xRRGGBB.
+pub fn bleed(mut pixels: [u8], field: [f32], mut depth: [f32], w: u64, h: u64, line: u64, open: f32, fresh: f32, time: f32, seed: u64, scale: f32, color: u32) {
+    let n = w * h
+    if pixels.len() != n * 4 || field.len() != n * 2 || depth.len() != n || w < 8 || h < 8 || line >= h || scale < 0.5 { return }
+    let room = (7.0 * scale).to_u64()
+    for i in 0..n { depth[i] = field[i] }
+    let below = (h - line).to_f32()
+    let count = w / room
+    for i in 0..count {
+        // Not every spot drips, and most of them hardly do. That's what makes the long ones look right.
+        if chance(i, seed) < 0.34 { continue }
+        let x = (i.to_f32() + 0.2 + 0.6 * chance(i, seed + 1)) * room.to_f32()
+        let col = std.num.min(x.to_u64(), w - 1)
+        let y = std.num.min(line + (2.0 * scale).to_u64(), h - 1)
+        while y > 0 && field[y * w + col] < 0.9 * scale { y -= 1 }
+        if y + (4.0 * scale).to_u64() < line { continue }                                                    // no foot here to drip from
+        let start = y.to_f32() - scale
+        let luck = chance(i, seed + 2)
+        let fat = (0.95 + 1.35 * chance(i, seed + 3) * luck) * scale
+        let slow = 7.0 + 8.0 * chance(i, seed + 4)
+        let at = time / slow + chance(i, seed + 5)
+        let turn = at.to_u64()
+        let part = at - turn.to_f32()
+        let short = below * (0.1 + 0.42 * luck * luck)
+        let long = std.num.min(short + below * (0.08 + 0.2 * chance(i * 31 + turn, seed + 6)) + below * fresh * (0.08 + 0.22 * luck), below * 0.86)
+        let tip = if part < 0.8 { let p = part / 0.8; mix(short, long, p * p) } else { mix(short, long, (1.0 - ease((part - 0.8) / 0.1)) * 0.75) }
+        tip = tip * ease(open * 1.7 - 0.7 * chance(i, seed + 7))
+        let since = (part - 0.8) * slow
+        let drop = if part >= 0.8 && open > 0.99 && luck > 0.35 { start + long + since * since * below * 2.6 } else { 0.0 - 999.0 }
+        let end = start + tip
+        let reach = fat * 2.0 + 6.0 * scale
+        for py in std.num.max(start - 3.0 * scale, 0.0).to_u64()..h {
+            let v = py.to_f32() + 0.5
+            let along = std.f32.clamp((v - start) / std.num.max(tip, 1.0), 0.0, 1.0)
+            let slim = fat * (1.0 - 0.5 * ease(along * 2.0) * std.f32.clamp(tip / (14.0 * scale), 0.0, 1.0) * (1.0 - ease(along * 4.2 - 3.2)))
+            let past = std.num.max(std.num.max(v - end, start - v), 0.0)
+            let fall = v - drop
+            let tall = if fall < 0.0 { fall * 0.6 } else { fall }
+            for px in std.num.max(x - reach, 0.0).to_u64()..std.num.min((x + reach).to_u64() + 1, w) {
+                let u = px.to_f32() + 0.5 - x
+                let k = py * w + px
+                if v < end + reach { depth[k] = join(depth[k], slim - std.f32.sqrt(u * u + past * past), 4.0 * scale) }
+                depth[k] = std.num.max(depth[k], fat * 0.8 - std.f32.sqrt(u * u + tall * tall))
+            }
+        }
+    }
+    // Flat ink. Nothing shiny.
+    let r = (color / 65536 % 256).to_u8()
+    let g = (color / 256 % 256).to_u8()
+    let b = (color % 256).to_u8()
+    for i in 0..n {
+        pixels[i * 4] = r
+        pixels[i * 4 + 1] = g
+        pixels[i * 4 + 2] = b
+        pixels[i * 4 + 3] = (std.f32.clamp(depth[i] + 0.5, 0.0, 1.0) * 255.0).to_u8()
+    }
+}
+
+@export("written_measure")
+pub fn written_measure(ink: [u8], mut field: [f32], w: u32, h: u32, scale: f32, seed: u32) { measure(ink, mut field, w.to_u64(), h.to_u64(), scale, seed.to_u64()) }
+
+@export("written_bleed")
+pub fn written_bleed(mut pixels: [u8], field: [f32], mut depth: [f32], w: u32, h: u32, line: u32, open: f32, fresh: f32, time: f32, seed: u32, scale: f32, color: u32) {
+    bleed(mut pixels, field, mut depth, w.to_u64(), h.to_u64(), line.to_u64(), open, fresh, time, seed.to_u64(), scale, color)
+}
+
+@export("written_root")
+pub fn root() -> u32 {
+    let ink = Vec.filled<u8>(256, 255u8)
+    let field = Vec.filled<f32>(512, 0.0)
+    let depth = Vec.filled<f32>(256, 0.0)
+    let pixels = Vec.filled<u8>(1024, 0u8)
+    written_measure(ink, mut field, 16u32, 16u32, 1.0, 1u32)
+    written_bleed(mut pixels, field, mut depth, 16u32, 16u32, 8u32, 1.0, 0.0, 0.0, 1u32, 1.0, 0u32)
+    pixels[0].to_u32()
+}
+
+test "the letters hold still, and only what's below them moves" {
+    let ink = Vec.filled<u8>(96 * 60, 0u8)
+    for y in 8..30 { for x in 8..88 { ink[y * 96 + x] = 255u8 } }
+    let field = Vec.filled<f32>(96 * 60 * 2, 0.0)
+    let depth = Vec.filled<f32>(96 * 60, 0.0)
+    let one = Vec.filled<u8>(96 * 60 * 4, 0u8)
+    let two = Vec.filled<u8>(96 * 60 * 4, 0u8)
+    measure(ink, mut field, 96, 60, 1.0, 2)
+    assert field[19 * 96 + 40] > 5.0
+    assert field[50 * 96 + 40] < 0.0
+    bleed(mut one, field, mut depth, 96, 60, 30, 1.0, 0.0, 2.0, 3, 1.0, 0xdc1f3au32)
+    bleed(mut two, field, mut depth, 96, 60, 30, 1.0, 1.0, 5.0, 3, 1.0, 0xdc1f3au32)
+    let moved = 0u64
+    for i in 0..96 * 60 {
+        if one[i * 4 + 3] != two[i * 4 + 3] { assert i / 96 > 24; moved += 1 }
+    }
+    assert moved > 0
+}

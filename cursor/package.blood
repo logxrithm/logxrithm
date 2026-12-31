@@ -1,0 +1,8 @@
+/// The cursor: a + everywhere, and the x from the name over anything you can press.
+Package {
+    name: "cursor"
+    src: "."
+    entry: "cursor.root"
+    caps: []
+    ffi: Ffi { symbols: ["cursor_*", "bridge_*"] }
+}

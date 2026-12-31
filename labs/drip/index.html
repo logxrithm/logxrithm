@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-hand="sand">
 <head>
 <meta charset="utf-8">
 <title>Drip, by Logxrithm</title>
@@ -13,13 +13,14 @@
 <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
 <link rel="stylesheet" href="../../css/site.css">
 <link rel="stylesheet" href="../labs.css">
+<script>if(/^#from-(sand|grid)$/.test(location.hash))document.documentElement.classList.add("arriving")</script>
 </head>
 <body>
 <a class="skip" href="#say">Skip to the controls</a>
 <header class="bar">
   <a class="mark" href="../../" aria-label="Logxrithm, home"><img src="../../mark.png" alt="" width="44" height="44"></a>
   <nav aria-label="Main">
-    <a href="../">Labs</a>
+    <a href="../" data-labs>Labs</a>
     <a href="../../#work">Work</a>
     <a href="../../#contact">Contact</a>
   </nav>
@@ -52,7 +53,7 @@
   </div>
 </section>
 
-<section class="how">
+<section class="how" data-seam>
   <div>
     <h2>Nobody drew those drips</h2>
     <p>Every spot on the glass knows how deep the liquid is there. Deep liquid runs. Thin liquid sticks. Some lanes are a little slicker than others, so the drips crowd into those, and it never goes the same way twice.</p>
@@ -71,14 +72,18 @@ let pull = (slick_right - slick_left) * free * free * <b>GREED</b></code></pre>
   </figure>
 </section>
 
-<p class="next">Next in Labs <a href="../lava-lamp/">Lava lamp sunset</a></p>
+<p class="next" data-seam>Next in Labs <a href="../icu/">I C U</a></p>
 </main>
 
 <footer id="contact">
   <h2>Say hello</h2>
   <a class="mail" href="mailto:Logxrithm@gmail.com">Logxrithm@gmail.com</a>
   <div class="end"><span>© 2026 Logxrithm, Tucson, Arizona</span><span><a href="../../">Back to the front page</a></span></div>
+  <a class="written" href="https://blood-lang.org">Written in Blood<span class="sr">, a programming language</span></a>
 </footer>
 <script type="module" src="drip.js"></script>
+<script type="module" src="../../js/bridge/bridge.js"></script>
+<script type="module" src="../../js/menu.js"></script>
+<script type="module" src="../../js/written/written.js"></script>
 </body>
 </html>

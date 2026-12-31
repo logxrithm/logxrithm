@@ -6,9 +6,16 @@ There's no build step. What's in this folder is what gets served.
 | Where | What |
 |---|---|
 | `index.html` | Every word on the page |
+| `404.html` | What people see when a link is broken. The eye can't find them |
 | `css/site.css` | Brand colors at the top, then each section in page order |
 | `engine/silt.blood` | **Silt, the dithering made for this site.** The how and why are at the top of the file |
-| `js/projects.js` | **Your project list. Edit this to add one** |
+| `labs/index.html` | **The project list. Add a project here first**, then to the peek in `index.html` if it's the newest |
+| `cursor/` | The cursors, drawn in Blood. `plus` and `hand` are in use, `saved/` keeps the others we tried. `node make.mjs` makes them all |
+| `js/written/` | "Written in Blood", the last line on every page |
+| `js/kinds.js` | Software, Digital media, Physical media: the names the menu and the shelf use |
+| `js/menu.js` | The dripping Labs menu |
+| `labs/kali/molten.js` | Kali in liquid copper. Her shape is `kali-map.png`, the metal is `engine/molten.blood` |
+| `labs/icu/icu.js` | I C U: when it blinks, where it looks, how upset it is. The drawing is `engine/icu.blood` |
 | `js/thoughts.js` | The thoughts driving past. Add your own |
 | `images/` | Project pictures and the turning clip. `figure-goal-not-real.jpg` is a rendition, so keep its label |
 | `js/main.js` | The mixer, stirring, the photo button and the clock |

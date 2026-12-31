@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-hand="sand">
 <head>
 <meta charset="utf-8">
 <title>Lava lamp sunset, by Logxrithm</title>
@@ -13,12 +13,13 @@
 <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
 <link rel="stylesheet" href="../../css/site.css">
 <link rel="stylesheet" href="../labs.css">
+<script>if(/^#from-(sand|grid)$/.test(location.hash))document.documentElement.classList.add("arriving")</script>
 </head>
 <body>
 <header class="bar">
   <a class="mark" href="../../" aria-label="Logxrithm, home"><img src="../../mark.png" alt="" width="44" height="44"></a>
   <nav aria-label="Main">
-    <a href="../">Labs</a>
+    <a href="../" data-labs>Labs</a>
     <a href="../../#work">Work</a>
     <a href="../../#contact">Contact</a>
   </nav>
@@ -46,7 +47,11 @@
   <h2>Say hello</h2>
   <a class="mail" href="mailto:Logxrithm@gmail.com">Logxrithm@gmail.com</a>
   <div class="end"><span>© 2026 Logxrithm, Tucson, Arizona</span><span><a href="../../">Back to the front page</a></span></div>
+  <a class="written" href="https://blood-lang.org">Written in Blood<span class="sr">, a programming language</span></a>
 </footer>
 <script type="module" src="sunset.js"></script>
+<script type="module" src="../../js/bridge/bridge.js"></script>
+<script type="module" src="../../js/menu.js"></script>
+<script type="module" src="../../js/written/written.js"></script>
 </body>
 </html>

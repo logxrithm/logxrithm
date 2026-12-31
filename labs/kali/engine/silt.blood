@@ -1,0 +1,142 @@
+/// Silt: sand that belongs to the liquid instead of the screen.
+///
+/// Three old ideas, tied together by knowing where the water went:
+///  1. Every grain has its own threshold, from an evenly scattered pattern. The pattern is looked up where
+///     the liquid *came from*, so the grains travel with it, and settle back when it does.
+///  2. Whatever a grain gets wrong is handed to its neighbors, so stretched water never looks patchy.
+///  3. A grain remembers whether it was lit, upstream, a moment ago, and would rather not blink.
+/// At Logic it's the opposite: the strictest grid there is, Bayer's from 1973, nailed to the screen.
+///
+/// Everything is measured in real light, not in the numbers a screen uses for it.
+namespace silt
+
+pub const SIDE: u64 = 64
+
+/// Screen numbers to light, near enough.
+@inline
+priv fn light(v: f32) -> f32 { v * (v * (v * 0.305306 + 0.6821711) + 0.0125229) }
+
+@inline
+priv fn bayer(x: u64, y: u64) -> f32 {
+    let v = 0u64
+    let a = x
+    let b = y
+    for _ in 0..3 {
+        v = v * 4 + (a % 2 + b % 2) % 2 * 2 + b % 2
+        a = a / 2
+        b = b / 2
+    }
+    (v.to_f32() + 0.5) / 64.0
+}
+
+/// `pixels`: the picture, red green blue spare; it comes back as sand.
+/// `was`: which grains were lit last time, two bits a color. `now`: room for this time.
+/// `spill`: room for (w + 2) * 6 numbers. `flow`: how far the paint has moved, and its speed, for a
+/// `pw * ph` pool; leave `pw` at 0 for still water. `melt`: how much of that the picture follows.
+/// `classic`: 0 for silt, 1 for Bayer's grid, 2 for Floyd and Steinberg, to compare them.
+/// `tones`: how bright a grain can be, counting off. 2 is only on or off; 4 adds two in between.
+pub fn sift(mut pixels: [u8], was: [u8], mut now: [u8], mut spill: [f32], dots: [u8], flow: [f32],
+            w: u64, h: u64, pw: u64, ph: u64, x: f32, melt: f32, dt: f32, classic: u64, tones: u64) {
+    if tones < 2 || tones > 4 || w < 2 || h < 2 || pixels.len() != w * h * 4 || was.len() != w * h || now.len() != w * h { return }
+    if spill.len() != (w + 2) * 6 || dots.len() != SIDE * SIDE { return }
+    let wet = classic == 0 && pw > 1 && ph > 1 && flow.len() == pw * ph * 4
+    let loose = if classic == 1 { 0.0f32 } else if classic == 2 { 1.0f32 } else { std.f32.clamp((x - 0.04) / 0.4, 0.0, 1.0) }
+    let pass_on = loose                       // how much of a mistake is handed over
+    let reach = if classic == 2 { 0.0f32 } else { 1.0 - 0.5 * loose }   // how much the pattern gets to decide
+    let habit = if classic == 2 { 0.0f32 } else { 0.13 * loose }                   // how much a grain would rather stay as it is
+    let across = w.to_f32() / std.num.max(pw, 1).to_f32()
+    let down = h.to_f32() / std.num.max(ph, 1).to_f32()
+    let row_len = (w + 2) * 3
+    for i in 0..spill.len() { spill[i] = 0.0 }
+    let light_of = Vec.filled<f32>(256, 0.0)
+    for i in 0..256u64 { light_of[i] = light(i.to_f32() / 255.0) }
+    // The brightnesses a grain can take, evenly spaced on a screen and so unevenly in light.
+    let step_ = Vec.filled<f32>(5, 1.0)
+    let shown = Vec.filled<u8>(5, 255u8)
+    for i in 0..tones { let v = i.to_f32() / (tones - 1).to_f32(); step_[i] = light(v); shown[i] = (v * 250.0).to_u8() }
+    let grid = Vec.filled<f32>(64, 0.0)
+    for i in 0..64u64 { grid[i] = bayer(i % 8, i / 8) }
+    for y in 0..h {
+        let here = (y % 2) * row_len
+        let below = ((y + 1) % 2) * row_len
+        for i in 0..row_len { spill[below + i] = 0.0 }
+        let back = y % 2 == 1                 // every other row runs the other way, so mistakes don't drift
+        let py = if wet { std.f32.clamp((y.to_f32() + 0.5) / down - 0.5, 0.0, ph.to_f32() - 1.001) } else { 0.0f32 }
+        let top = if wet { py.to_u64() } else { 0u64 }
+        let fy = py - top.to_f32()
+        let asked = false
+        let gone_x = 0.0f32
+        let gone_y = 0.0f32
+        let run_x = 0.0f32
+        let run_y = 0.0f32
+        for step in 0..w {
+            let col = if back { w - 1 - step } else { step }
+            let i = y * w + col
+            let q = here + (col + 1) * 3
+            // Black, with nothing owed: most of a dark room, and nothing to work out.
+            if pixels[i * 4] < 6u8 && pixels[i * 4 + 1] < 6u8 && pixels[i * 4 + 2] < 6u8 && spill[q] + spill[q + 1] + spill[q + 2] < 0.02 {
+                now[i] = 0u8
+                pixels[i * 4] = 10u8
+                pixels[i * 4 + 1] = 10u8
+                pixels[i * 4 + 2] = 12u8
+                pixels[i * 4 + 3] = 255u8
+                continue
+            }
+            // Where the water under this grain came from, and which way it's going. Asked every 4 grains.
+            if wet && (step % 4 == 0 || !asked) {
+                asked = true
+                let px = std.f32.clamp((col.to_f32() + 0.5) / across - 0.5, 0.0, pw.to_f32() - 1.001)
+                let left = px.to_u64()
+                let fx = px - left.to_f32()
+                let a = (top * pw + left) * 4
+                let b = a + pw * 4
+                let w00 = (1.0 - fx) * (1.0 - fy)
+                let w10 = fx * (1.0 - fy)
+                let w01 = (1.0 - fx) * fy
+                let w11 = fx * fy
+                gone_x = (flow[a] * w00 + flow[a + 4] * w10 + flow[b] * w01 + flow[b + 4] * w11) * down * melt
+                gone_y = (flow[a + 1] * w00 + flow[a + 5] * w10 + flow[b + 1] * w01 + flow[b + 5] * w11) * down * melt
+                run_x = flow[a + 2] * across * melt * dt
+                run_y = flow[a + 3] * down * melt * dt
+            } else if step % 4 == 0 { asked = false }
+            let from_x = col.to_f32() + gone_x
+            let from_y = y.to_f32() + gone_y
+            let up = i
+            let ux = col.to_f32() + 0.5 - run_x
+            let uy = y.to_f32() + 0.5 - run_y
+            if ux >= 0.0 && uy >= 0.0 && ux < w.to_f32() && uy < h.to_f32() { up = uy.to_u64() * w + ux.to_u64() }
+            let strict = grid[y % 8 * 8 + col % 8]
+            let even = (dots[((from_y + 65536.0).to_u64() % SIDE) * SIDE + (from_x + 65536.0).to_u64() % SIDE].to_f32() + 0.5) / 256.0
+            let want = 0.5 + (strict + (even - strict) * loose - 0.5) * reach
+            let before = was[up].to_u64()
+            let lit = 0u64
+            let place = 1u64
+            for c in 0..3u64 {
+                let v = light_of[pixels[i * 4 + c].to_u64()] + spill[q + c]
+                let low = 0u64
+                while low + 2 < tones && v >= step_[low + 1] { low += 1 }
+                let part = (v - step_[low]) / (step_[low + 1] - step_[low])   // how far from one tone to the next
+                let edge = if (before / place) % 4 > low { want - habit } else { want + habit }
+                let tone = if part > edge { low + 1 } else { low }
+                lit += tone * place
+                let wrong = std.f32.clamp(v - step_[tone], -1.0, 1.0) * pass_on
+                let ahead = if back { col } else { col + 2 }
+                let behind = if back { col + 2 } else { col }
+                spill[here + ahead * 3 + c] += wrong * 0.4375
+                spill[below + behind * 3 + c] += wrong * 0.1875
+                spill[below + (col + 1) * 3 + c] += wrong * 0.3125
+                spill[below + ahead * 3 + c] += wrong * 0.0625
+                pixels[i * 4 + c] = std.num.max(shown[tone], 10u8)
+                place *= 4
+            }
+            now[i] = lit.to_u8()
+            pixels[i * 4 + 3] = 255u8
+        }
+    }
+}
+
+@export("logx_silt")
+pub fn logx_silt(mut pixels: [u8], was: [u8], mut now: [u8], mut spill: [f32], dots: [u8], flow: [f32],
+                 w: u32, h: u32, pw: u32, ph: u32, x: f32, melt: f32, dt: f32, classic: u32, tones: u32) {
+    sift(mut pixels, was, mut now, mut spill, dots, flow, w.to_u64(), h.to_u64(), pw.to_u64(), ph.to_u64(), x, melt, dt, classic.to_u64(), tones.to_u64())
+}

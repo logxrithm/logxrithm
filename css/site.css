@@ -80,8 +80,10 @@ section{padding:clamp(64px,9vw,140px) var(--gutter)}
 .photo img{width:100%;height:100%;object-fit:cover;display:block}
 .areas p{margin-top:12px;color:var(--titanium-light)}
 
-/* Projects. The words come from js/projects.js */
+/* A peek into Labs. PD-1 gets the wide spot */
 .projects h2{margin-bottom:clamp(28px,4vw,56px)}
+#projects li:first-child{grid-column:1/-1}#projects li:first-child .art{aspect-ratio:auto;height:clamp(230px,44vw,680px)}#projects li:first-child .art img{object-position:50% 12%}
+.projects .more{margin-top:clamp(36px,4vw,60px);font-size:clamp(22px,2.2vw,30px);font-weight:600;color:var(--paper)}
 .projects ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(40px,5vw,80px) clamp(18px,2.4vw,36px)}
 .projects .art{height:auto;aspect-ratio:16/10;margin-bottom:18px}
 .projects .art img{width:100%;height:100%;object-fit:cover;display:block}
@@ -153,3 +155,49 @@ footer .mail{display:inline-block;font-size:clamp(23px,5.4vw,84px);font-weight:7
 
 /* Dots only: the photo itself isn't on this site */
 .me figure{margin:clamp(24px,3vw,44px) 0 0;width:320px;max-width:100%}.me img{display:block;width:100%;height:auto;image-rendering:pixelated}.me figcaption{margin-top:10px;font-size:16px;color:#b9bec9}
+/* Coming over from PD-1: stay dark until the pour takes over. Lets go by itself if anything goes wrong */
+.arriving::before{content:"";position:fixed;inset:0;z-index:98;background:#0a0a0c;animation:let-go 0s 3s forwards}
+@keyframes let-go{to{visibility:hidden}}
+[data-seam]{position:relative;overflow-x:clip}
+@media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
+
+/* Molten Kali: a picture until the copper is ready */
+[data-molten]{background:#000}
+[data-molten] img,[data-molten] canvas{position:absolute;inset:0 auto auto 0}
+[data-molten] img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+[data-molten] canvas{visibility:hidden}
+[data-molten].running img{visibility:hidden}[data-molten].running canvas{visibility:visible}
+[data-molten=touch] canvas{touch-action:pan-y}
+/* The dripping Labs menu. The glass is drawn by js/menu.js */
+.labs-menu{position:relative;display:inline-flex}
+.labs-menu>button{min-width:32px;min-height:44px;padding:0 10px 0 8px;border:0;background:none;color:inherit}
+.labs-menu>button svg{width:11px;height:13px;fill:currentColor;shape-rendering:crispEdges;filter:drop-shadow(0 0 2px var(--obsidian)) drop-shadow(0 0 3px var(--obsidian))}
+.labs-menu>button[aria-expanded=true] svg{transform:translateY(3px)}
+.labs-panel{position:absolute;z-index:20;left:0;top:calc(100% + 2px);width:min(290px,calc(100vw - 28px));background:var(--obsidian);border:1px solid var(--titanium);text-shadow:none;font-size:17px}
+.labs-panel.glass{background:none;border-color:transparent}
+.labs-panel ul{position:relative;list-style:none;margin:0;padding:12px 0 14px}
+/* The words surface once there's enough glass to hold them */
+.labs-panel.glass ul{padding:64px 0 46px 22px;opacity:calc(var(--open,0)*2.6 - 1.6)}
+.labs-panel.glass{top:calc(100% - 8px)}
+.labs-panel a{display:block;min-height:58px;padding:8px 22px;line-height:1.25;text-shadow:none}
+.labs-panel b{display:block;width:fit-content;font-size:20px;letter-spacing:-.02em;background:var(--halo) 100% 100%/100% 2px no-repeat;background-size:0 2px;transition:background-size .25s}
+.labs-panel a:hover b,.labs-panel a:focus-visible b{background-size:100% 2px}
+.labs-panel span{color:var(--titanium-light);font-size:16px}
+.labs-panel a:focus-visible{outline-offset:-8px}
+.curtain{position:absolute;left:0;top:0;max-width:none;pointer-events:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(prefers-reduced-motion:reduce){.labs-panel b{transition:none}}
+/* The last line: the only red on the site. It's in blood-lang.org's hand, their red and their type. js/written draws it and lets it run */
+@font-face{font-family:Anton;src:url(../fonts/anton-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+.written{position:relative;display:block;width:fit-content;margin-top:clamp(48px,6vw,96px);padding-bottom:1.05em;font:400 clamp(27px,3.5vw,50px)/1 Anton,Impact,sans-serif;letter-spacing:.02em;text-transform:uppercase;white-space:nowrap;color:#dc1f3a;text-decoration:none}
+.written:hover{color:#dc1f3a}
+.written canvas{position:absolute;top:0;max-width:none;pointer-events:none}
+.written.running,.written.running:hover{color:transparent}
+.written:focus-visible{outline-offset:8px}
+footer:has(.written){padding-bottom:0}
+/* The cursor, drawn by cursor/cursor.blood: a black + with a line of rainbow round it, and a hand to match over anything you
+   can press. Real cursors, so they never lag. Typing keeps its usual one, and so does anyone who asked for more contrast */
+@media(pointer:fine){@media not (prefers-contrast:more){@media not (forced-colors:active){
+  html,canvas{cursor:url(../cursor/plus.png) 16 16,crosshair;cursor:image-set(url(../cursor/plus.png) 1x,url(../cursor/plus-2x.png) 2x) 16 16,crosshair}
+  a,button,label,.option,.option input,input[type=range],input[type=range]:active,video{cursor:url(../cursor/hand.png) 12 1,pointer;cursor:image-set(url(../cursor/hand.png) 1x,url(../cursor/hand-2x.png) 2x) 12 1,pointer}
+}}}

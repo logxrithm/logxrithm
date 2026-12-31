@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-hand="sand">
 <head>
 <meta charset="utf-8">
 <title>Kali, an electroformed 3D print by Logxrithm</title>
@@ -13,19 +13,20 @@
 <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
 <link rel="stylesheet" href="../../css/site.css">
 <link rel="stylesheet" href="../labs.css">
+<script>if(/^#from-(sand|grid)$/.test(location.hash))document.documentElement.classList.add("arriving")</script>
 </head>
 <body>
 <header class="bar">
   <a class="mark" href="../../" aria-label="Logxrithm, home"><img src="../../mark.png" alt="" width="44" height="44"></a>
   <nav aria-label="Main">
-    <a href="../">Labs</a>
+    <a href="../" data-labs>Labs</a>
     <a href="../../#work">Work</a>
     <a href="../../#contact">Contact</a>
   </nav>
 </header>
 
 <main>
-<section class="piece" id="kali">
+<section class="piece" id="kali" data-seam>
   <div class="bench">
     <div class="bench-photo">
       <img src="../../images/figure-4-patina.jpg" width="960" height="1200" alt="The Kali statue held in a hand, brown copper with blue-green patina in the creases.">
@@ -51,7 +52,7 @@
   </div>
 </section>
 
-<section class="told-by">
+<section class="told-by" data-seam>
   <h2>How she got her copper</h2>
   <ol>
     <li>
@@ -80,14 +81,28 @@
   </div>
 </section>
 
-<p class="next">Next in Labs <a href="../drip/">Drip</a></p>
+<section class="melted" data-seam>
+  <div class="stage" data-molten="touch"><img src="molten.jpg" width="1280" height="973" loading="lazy" alt="Kali in liquid copper with a quartz crystal in each of her six hands. Copper drips off her, and the folds are turning green."><canvas aria-hidden="true"></canvas></div>
+  <div class="melted-words">
+    <h2>The one that never dries</h2>
+    <p>Same goddess, no acid. This one's drawn live, dot by dot, in a programming language called Blood. Drag across her to pour on more copper.</p>
+    <p>Blood suits her. In her best-known story she fights Raktabija, a demon who makes a new copy of himself from every drop of his blood that hits the ground. So she catches the drops before they land.</p>
+  </div>
+</section>
+
+<p class="next">Next in Labs <a href="../../pocketdither/">PocketDither PD-1</a></p>
 </main>
 
 <footer id="contact">
   <h2>Say hello</h2>
   <a class="mail" href="mailto:Logxrithm@gmail.com">Logxrithm@gmail.com</a>
   <div class="end"><span>© 2026 Logxrithm, Tucson, Arizona</span><span><a href="../../">Back to the front page</a></span></div>
+  <a class="written" href="https://blood-lang.org">Written in Blood<span class="sr">, a programming language</span></a>
 </footer>
 <script type="module" src="kali.js"></script>
+<script type="module" src="molten.js"></script>
+<script type="module" src="../../js/bridge/bridge.js"></script>
+<script type="module" src="../../js/menu.js"></script>
+<script type="module" src="../../js/written/written.js"></script>
 </body>
 </html>

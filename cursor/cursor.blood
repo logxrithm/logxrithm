@@ -1,0 +1,357 @@
+/// Draws the cursor, once, as a small picture. It's the same glass as the menu: a dark line so it shows up on white, a
+/// bright lip, then the colors side by side, broken up into dots.
+///
+/// Turn a + by an eighth and it's the x from the name. So that's what it does over anything you can press.
+namespace cursor
+
+@inline
+priv fn ease(v: f32) -> f32 { let t = std.f32.clamp(v, 0.0, 1.0); t * t * (3.0 - 2.0 * t) }
+
+/// Pink, tangerine, gold, mint, sky, violet and round again. The same six as the menu.
+priv fn film(t: f32) -> (f32, f32, f32) {
+    let at = (t - std.f32.floor(t)) * 6.0
+    let f = at - std.f32.floor(at)
+    if at < 1.0 { return (1.0, 0.3 + 0.3 * f, 0.68 - 0.4 * f) }
+    if at < 2.0 { return (1.0, 0.6 + 0.3 * f, 0.28 + 0.04 * f) }
+    if at < 3.0 { return (1.0 - 0.72 * f, 0.9 + 0.1 * f, 0.32 + 0.36 * f) }
+    if at < 4.0 { return (0.28 - 0.02 * f, 1.0 - 0.16 * f, 0.68 + 0.32 * f) }
+    if at < 5.0 { return (0.26 + 0.4 * f, 0.84 - 0.36 * f, 1.0) }
+    (0.66 + 0.34 * f, 0.48 - 0.18 * f, 1.0 - 0.32 * f)
+}
+
+/// How deep a spot is in an upright cross, in dots.
+priv fn plus(x: f32, y: f32, long: f32, half: f32) -> f32 {
+    let u = std.num.min(long - x.abs(), half - y.abs())
+    let v = std.num.min(half - x.abs(), long - y.abs())
+    std.num.max(u, v)
+}
+
+/// `side` dots square. `turned` 1 makes it an x. `long` and `half` are the length and half the width of an arm.
+pub fn draw(mut pixels: [u8], dots: [u8], side: u64, turned: u32, long: f32, half: f32) {
+    if pixels.len() != side * side * 4 || dots.len() != 4096 { return }
+    let mid = side.to_f32() * 0.5
+    for py in 0..side {
+        for px in 0..side {
+            let o = (py * side + px) * 4
+            let x = px.to_f32() + 0.5 - mid
+            let y = py.to_f32() + 0.5 - mid
+            let deep = if turned == 1 { plus((x + y) * 0.70710678, (x - y) * 0.70710678, long, half) } else { plus(x, y, long, half) }
+            if deep <= 0.0 { pixels[o] = 0u8; pixels[o + 1] = 0u8; pixels[o + 2] = 0u8; pixels[o + 3] = 0u8; continue }
+            pixels[o + 3] = 255u8
+            if deep <= 1.0 { pixels[o] = 10u8; pixels[o + 1] = 10u8; pixels[o + 2] = 12u8; continue }
+            // The colors run from corner to corner, with the dots mixing each one into the next.
+            let turn = (dots[(py % 64) * 64 + px % 64].to_f32() + 0.5) / 256.0
+            let c = film(0.92 + (x + y) / (long * 2.6) + (turn - 0.5) * 0.13)
+            // 230, not 255: a pinch darker than the menu, so it doesn't glare.
+            let light = ease((deep - 1.0) / (half - 1.0) * 1.3)
+            let lift = 0.78 - 0.78 * light
+            pixels[o] = (std.f32.clamp(c.0 + lift * (if turn < 0.62 { 1.0 } else { 0.35 }), 0.0, 1.0) * 230.0).to_u8()
+            pixels[o + 1] = (std.f32.clamp(c.1 + lift * (if turn < 0.62 { 1.0 } else { 0.35 }), 0.0, 1.0) * 230.0).to_u8()
+            pixels[o + 2] = (std.f32.clamp(c.2 + lift * (if turn < 0.62 { 1.0 } else { 0.35 }), 0.0, 1.0) * 230.0).to_u8()
+        }
+    }
+}
+
+/// When a dot switches on, on a strict four by four grid: 0 first, 1 last.
+priv fn grid(x: u64, y: u64) -> f32 {
+    let v = 0u64
+    let a = x
+    let b = y
+    for _ in 0..2 {
+        v = v * 4 + (((a % 2) + (b % 2)) % 2) * 2 + b % 2
+        a = a / 2
+        b = b / 2
+    }
+    (v.to_f32() + 0.5) / 16.0
+}
+
+@inline
+priv fn paint(mut pixels: [u8], o: u64, c: u32) {
+    pixels[o] = (c / 65536 % 256).to_u8()
+    pixels[o + 1] = (c / 256 % 256).to_u8()
+    pixels[o + 2] = (c % 256).to_u8()
+    pixels[o + 3] = 255u8
+}
+
+/// A cursor PD-1 had for an afternoon: a machine bolt, seen from behind its head. The end is far away, top left, and that's the spot you're
+/// pointing at. The head is close, bottom right, with six sides and a Phillips cross. The cross stands up straight, a +,
+/// and turns to 45 degrees, an x, over anything you can press.
+/// Three flat colors and a grid of dots, nothing in between: `ink` for the head, `light` for bare metal and the lit edge,
+/// `dark` for the outline, the threads and the cross. `sides` 0 makes the head round.
+pub fn bolt(mut pixels: [u8], side: u64, turned: u32, sides: u32, ink: u32, light: u32, dark: u32) {
+    if pixels.len() != side * side * 4 { return }
+    let k = 32.0 / side.to_f32()
+    let kind = Vec.filled<u8>(side * side, 0u8)
+    let hx = 21.0f32
+    let hy = 21.0f32
+    for py in 0..side {
+        for px in 0..side {
+            let x = (px.to_f32() + 0.5) * k
+            let y = (py.to_f32() + 0.5) * k
+            // Along the bolt from its end, and across it.
+            let along = (x + y - 3.0) * 0.70710678
+            let across = (x - y) * 0.70710678
+            let what = 0u8
+            if along > 0.0 && along < 26.0 {
+                // A straight rod, so it only narrows because it's further away. The end is flat, with its corner taken off.
+                let wide = std.num.min(2.5 + along * 0.1, 1.5 + along * 0.9)
+                // Machine threads: square to the rod, all the same, closer together the further off they are.
+                let turn = 200.0 / (38.0 - along) + 0.62
+                let part = turn - std.f32.floor(turn)
+                let groove = part > 0.55 && along > 1.6 && along < 15.0
+                if across.abs() < wide { what = if groove { 2u8 } else if across > wide * 0.35 { 4u8 } else { 1u8 } }
+            }
+            // The head: its far edge first, then the face turned toward you.
+            if head(x - hx + 2.2, y - hy + 2.2, sides) < 8.6 { what = 2u8 }
+            let dx = x - hx
+            let dy = y - hy
+            let far = head(dx, dy, sides)
+            if far < 8.6 {
+                let lit = 0.46 - (dx + dy) / 19.0 + (if far > 7.4 { 0.26 } else { 0.0 - 0.1f32 })
+                what = if lit > grid(px, py) { 1u8 } else { 3u8 }
+                // The cross: four arms that get a little narrower on the way out. Slimmer on the diagonal, or dots this size clog it.
+                let u = if turned == 1 { (dx + dy).abs() * 0.70710678 } else { dx.abs() }
+                let v = if turned == 1 { (dx - dy).abs() * 0.70710678 } else { dy.abs() }
+                let reach = std.num.max(u, v)
+                let thin = std.num.min(u, v)
+                if turned == 1 { if reach < 6.0 && thin < 1.15 { what = 2u8 } } else if reach < 5.3 && thin < 1.7 - reach * 0.1 { what = 2u8 }
+            }
+            kind[py * side + px] = what
+        }
+    }
+    for py in 0..side {
+        for px in 0..side {
+            let i = py * side + px
+            let o = i * 4
+            let what = kind[i]
+            if what == 0u8 {
+                let near = (px > 0 && kind[i - 1] != 0u8) || (px + 1 < side && kind[i + 1] != 0u8) || (py > 0 && kind[i - side] != 0u8) || (py + 1 < side && kind[i + side] != 0u8)
+                if near { paint(mut pixels, o, dark) } else { pixels[o] = 0u8; pixels[o + 1] = 0u8; pixels[o + 2] = 0u8; pixels[o + 3] = 0u8 }
+                continue
+            }
+            // The shady side of the rod is half ink, half metal.
+            paint(mut pixels, o, if what == 1u8 { light } else if what == 2u8 { dark } else if what == 3u8 { ink } else { if (px + py) % 2 == 0 { ink } else { light } })
+        }
+    }
+}
+
+/// How far out a spot is in the head: straight distance if it's round, distance to the nearest flat if it has six sides.
+priv fn head(x: f32, y: f32, sides: u32) -> f32 {
+    if sides == 0 { return std.f32.sqrt(x * x + y * y) }
+    let a = x.abs()
+    let b = (x * 0.5 + y * 0.8660254).abs()
+    let c = (x * 0.5 - y * 0.8660254).abs()
+    std.num.max(a, std.num.max(b, c)) * 1.06
+}
+
+/// The black glass cursor: the thin crosshair everyone knows, with light instead of a white line around it.
+///
+/// `core` is how wide the black part is and `long` how far the arms reach, in dots. `look` 0 puts the whole rainbow round
+/// the edge. 1 keeps the plain white edge and lets only the ends break up into colored dots. 2 leaves the middle open, so you
+/// can see what you're pointing at.
+pub fn hair(mut pixels: [u8], dots: [u8], side: u64, turned: u32, long: f32, core: f32, look: u32) {
+    if pixels.len() != side * side * 4 || dots.len() != 4096 { return }
+    let mid = side.to_f32() * 0.5
+    let half = core * 0.5
+    for py in 0..side {
+        for px in 0..side {
+            let o = (py * side + px) * 4
+            let x = px.to_f32() + 0.5 - mid
+            let y = py.to_f32() + 0.5 - mid
+            let u = if turned == 1 { (x + y) * 0.70710678 } else { x }
+            let v = if turned == 1 { (x - y) * 0.70710678 } else { y }
+            let out = std.num.max(u.abs(), v.abs())
+            let thin = std.num.min(u.abs(), v.abs())
+            let open = look == 2 && out < 4.0
+            let inside = plus(u, v, long, half)
+            let edge = plus(u, v, long + 1.0, half + (if turned == 1 { 1.3 } else { 1.0 }))
+            pixels[o] = 0u8; pixels[o + 1] = 0u8; pixels[o + 2] = 0u8; pixels[o + 3] = 0u8
+            if open && !(out >= 3.0 && thin < half + 1.0) {
+                // One bright dot marks the spot.
+                if x.abs() < 1.0 && y.abs() < 1.0 { pixels[o] = 255u8; pixels[o + 1] = 255u8; pixels[o + 2] = 255u8; pixels[o + 3] = 255u8 }
+                continue
+            }
+            if edge <= 0.0 { continue }
+            let turn = (dots[(py % 64) * 64 + px % 64].to_f32() + 0.5) / 256.0
+            let c = film(0.92 + (x + y) / (long * 2.6) + (turn - 0.5) * 0.1)
+            let ends = ease((out / long - 0.45) * 1.9)
+            if inside > 0.0 && !open {
+                if look == 1 && ends > turn { lay(mut pixels, o, c.0, c.1, c.2) } else { lay(mut pixels, o, 0.04, 0.04, 0.047) }
+                continue
+            }
+            if look == 1 { let w = if ends > turn { 0.75f32 } else { 0.0f32 }; lay(mut pixels, o, mix(1.0, c.0, w), mix(1.0, c.1, w), mix(1.0, c.2, w)) } else { let w = 0.22f32; lay(mut pixels, o, mix(c.0, 1.0, w), mix(c.1, 1.0, w), mix(c.2, 1.0, w)) }
+        }
+    }
+}
+
+@inline
+priv fn mix(a: f32, b: f32, t: f32) -> f32 { a + (b - a) * t }
+
+priv fn lay(mut p: [u8], o: u64, r: f32, g: f32, b: f32) {
+    p[o] = (std.f32.clamp(r, 0.0, 1.0) * 255.0).to_u8()
+    p[o + 1] = (std.f32.clamp(g, 0.0, 1.0) * 255.0).to_u8()
+    p[o + 2] = (std.f32.clamp(b, 0.0, 1.0) * 255.0).to_u8()
+    p[o + 3] = 255u8
+}
+
+/// The hand for anything you can press, in the hairline's colors: black inside, one line of rainbow round it.
+/// It's drawn dot by dot, the old way. Tilt your head back and you can see it in the ones.
+pub fn hand(mut pixels: [u8], dots: [u8], side: u64, left: u64, top: u64) {
+    if pixels.len() != side * side * 4 || dots.len() != 4096 || left + 22 > side || top + 26 > side { return }
+    let body = [
+        0b000000111000000000000u32,
+        0b000000111000000000000u32,
+        0b000000111000000000000u32,
+        0b000000111000000000000u32,
+        0b000000111000000000000u32,
+        0b000000111000000000000u32,
+        0b000000111000000000000u32,
+        0b000000111000000000000u32,
+        0b000000111011100000000u32,
+        0b000000111011101110000u32,
+        0b011000111011101110110u32,
+        0b111100111011101110111u32,
+        0b111110111011101110111u32,
+        0b011111111011101110111u32,
+        0b001111111011101110111u32,
+        0b001111111111111111111u32,
+        0b000111111111111111111u32,
+        0b000111111111111111111u32,
+        0b000011111111111111111u32,
+        0b000011111111111111111u32,
+        0b000001111111111111110u32,
+        0b000001111111111111110u32,
+        0b000000111111111111110u32,
+        0b000000111111111111100u32,
+        0b000000111111111111100u32,
+    ]
+    // The lines between the fingers.
+    let gaps = [
+        0b000000000000000000000u32,
+        0b000000000000000000000u32,
+        0b000000000000000000000u32,
+        0b000000000000000000000u32,
+        0b000000000000000000000u32,
+        0b000000000000000000000u32,
+        0b000000000000000000000u32,
+        0b000000000000000000000u32,
+        0b000000000100000000000u32,
+        0b000000000100010000000u32,
+        0b000000000100010001000u32,
+        0b000000000100010001000u32,
+        0b000000000100010001000u32,
+        0b000000000100010001000u32,
+        0b000000000100010001000u32,
+        0b000000000000000000000u32,
+        0b000000000000000000000u32,
+        0b000000000000000000000u32,
+        0b000000000000000000000u32,
+        0b000000000000000000000u32,
+        0b000000000000000000000u32,
+        0b000000000000000000000u32,
+        0b000000000000000000000u32,
+        0b000000000000000000000u32,
+        0b000000000000000000000u32,
+    ]
+    let kind = Vec.filled<u8>(side * side, 0u8)
+    for y in 0..25u64 {
+        let a = body[y]
+        let b = gaps[y]
+        for k in 0..21u64 {
+            let i = (y + top) * side + left + 20 - k
+            if a % 2 == 1 { kind[i] = 1u8 } else if b % 2 == 1 { kind[i] = 2u8 }
+            a = a / 2
+            b = b / 2
+        }
+    }
+    let mid = side.to_f32() * 0.5
+    for py in 0..side {
+        for px in 0..side {
+            let i = py * side + px
+            let o = i * 4
+            if kind[i] == 1u8 { lay(mut pixels, o, 0.04, 0.04, 0.047); continue }
+            let near = (px > 0 && kind[i - 1] == 1u8) || (px + 1 < side && kind[i + 1] == 1u8) || (py > 0 && kind[i - side] == 1u8) || (py + 1 < side && kind[i + side] == 1u8)
+            if kind[i] == 0u8 && !near { pixels[o] = 0u8; pixels[o + 1] = 0u8; pixels[o + 2] = 0u8; pixels[o + 3] = 0u8; continue }
+            let x = px.to_f32() + 0.5 - mid
+            let y = py.to_f32() + 0.5 - mid
+            let turn = (dots[(py % 64) * 64 + px % 64].to_f32() + 0.5) / 256.0
+            let c = film(0.92 + (x + y) / 33.8 + (turn - 0.5) * 0.1)
+            lay(mut pixels, o, mix(c.0, 1.0, 0.22), mix(c.1, 1.0, 0.22), mix(c.2, 1.0, 0.22))
+        }
+    }
+}
+
+/// The same cursors on PD-1. The rainbow becomes the cartridge's one ink, with its light color dotted in on a strict grid,
+/// more of it toward the top left. The black becomes the cartridge's own dark.
+pub fn cartridge(mut pixels: [u8], side: u64, ink: u32, light: u32, dark: u32) {
+    if pixels.len() != side * side * 4 { return }
+    for y in 0..side {
+        for x in 0..side {
+            let o = (y * side + x) * 4
+            if pixels[o + 3] == 0u8 { continue }
+            if pixels[o] < 20u8 && pixels[o + 1] < 20u8 { paint(mut pixels, o, dark); continue }
+            let lit = 0.62 - (x + y).to_f32() / (side * 2).to_f32() * 0.85
+            paint(mut pixels, o, if lit > grid(x, y) { light } else { ink })
+        }
+    }
+}
+
+@export("cursor_cartridge")
+pub fn cursor_cartridge(mut pixels: [u8], side: u32, ink: u32, light: u32, dark: u32) { cartridge(mut pixels, side.to_u64(), ink, light, dark) }
+
+@export("cursor_hand")
+pub fn cursor_hand(mut pixels: [u8], dots: [u8], side: u32, left: u32, top: u32) { hand(mut pixels, dots, side.to_u64(), left.to_u64(), top.to_u64()) }
+
+@export("cursor_hair")
+pub fn cursor_hair(mut pixels: [u8], dots: [u8], side: u32, turned: u32, long: f32, core: f32, look: u32) { hair(mut pixels, dots, side.to_u64(), turned, long, core, look) }
+
+@export("cursor_bolt")
+pub fn cursor_bolt(mut pixels: [u8], side: u32, turned: u32, sides: u32, ink: u32, light: u32, dark: u32) { bolt(mut pixels, side.to_u64(), turned, sides, ink, light, dark) }
+
+@export("cursor_draw")
+pub fn cursor_draw(mut pixels: [u8], dots: [u8], side: u32, turned: u32, long: f32, half: f32) { draw(mut pixels, dots, side.to_u64(), turned, long, half) }
+
+@export("cursor_root")
+pub fn root() -> u32 {
+    let pixels = Vec.filled<u8>(256, 0u8)
+    let dots = Vec.filled<u8>(4096, 0u8)
+    let few = Vec.filled<u8>(16, 0u8)
+    let crowd = Vec.filled<f32>(32, 0.0)
+    sand.bridge_sand(mut few, mut crowd, 4u32)
+    cursor_draw(mut pixels, dots, 8u32, 1u32, 4.0, 2.0)
+    cursor_bolt(mut pixels, 8u32, 1u32, 6u32, 1u32, 2u32, 3u32)
+    cursor_hair(mut pixels, dots, 8u32, 1u32, 3.0, 1.0, 0u32)
+    let page = Vec.filled<u8>(4096, 0u8)
+    cursor_hand(mut page, dots, 32u32, 5u32, 2u32)
+    cursor_cartridge(mut page, 32u32, 1u32, 2u32, 3u32)
+    pixels[0].to_u32()
+}
+
+test "a + has its arms on the axes, an x has them on the diagonals" {
+    let p = Vec.filled<u8>(31 * 31 * 4, 0u8)
+    let dots = Vec.filled<u8>(4096, 9u8)
+    draw(mut p, dots, 31, 0u32, 15.0, 3.5)
+    assert p[(15 * 31 + 3) * 4 + 3] == 255u8
+    assert p[(4 * 31 + 4) * 4 + 3] == 0u8
+    draw(mut p, dots, 31, 1u32, 15.0, 3.5)
+    assert p[(15 * 31 + 3) * 4 + 3] == 0u8
+    assert p[(6 * 31 + 6) * 4 + 3] == 255u8
+}
+
+test "the bolt points at its top left corner, and is widest at the other end" {
+    let p = Vec.filled<u8>(32 * 32 * 4, 0u8)
+    bolt(mut p, 32, 0u32, 6u32, 1u32, 2u32, 3u32)
+    assert p[(2 * 32 + 2) * 4 + 3] == 255u8
+    assert p[(2 * 32 + 10) * 4 + 3] == 0u8
+    assert p[(21 * 32 + 28) * 4 + 3] == 255u8
+}
+
+test "the hand points up from its first finger" {
+    let p = Vec.filled<u8>(32 * 32 * 4, 0u8)
+    let dots = Vec.filled<u8>(4096, 9u8)
+    hand(mut p, dots, 32, 5, 2)
+    assert p[(2 * 32 + 12) * 4 + 3] == 255u8     // the fingertip
+    assert p[(1 * 32 + 12) * 4 + 3] == 255u8     // the line above it
+    assert p[(0 * 32 + 12) * 4 + 3] == 0u8
+    assert p[(5 * 32 + 20) * 4 + 3] == 0u8       // nothing beside it yet
+}

@@ -5,7 +5,7 @@
 .piece-stage{padding:0}
 .bar nav a{text-shadow:none}.mark{filter:none}
 .stage{position:relative;height:calc(100vh - 372px);height:calc(100svh - 372px);min-height:320px;overflow:hidden}
-.stage canvas{touch-action:none;cursor:crosshair}
+.stage canvas{touch-action:none}
 .stage.tall{height:calc(100vh - 260px);height:calc(100svh - 260px);background:#160b33}
 #sunset{width:100%;height:100%}
 .under{padding:26px var(--gutter) 34px;margin:0;align-items:start;text-shadow:none}
@@ -54,16 +54,37 @@
 .told-more h2{font-size:clamp(28px,3vw,44px)}
 .told-more p+h2{margin-top:clamp(36px,4vw,56px)}
 .told-by .care{margin-top:36px;padding-top:18px;border-top:2px solid var(--titanium);font-size:17px;color:var(--titanium-light)}
+.melted{padding:0;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:center;background:#000}
+.melted .stage{height:min(84svh,760px)}.melted .stage canvas{touch-action:pan-y}
+.melted-words{padding:40px var(--gutter)}
+.melted p{margin-top:20px;font-size:clamp(18px,1.5vw,21px)}
+/* I C U */
+.see,.tile.see{background:#0a0a0c}.see canvas{touch-action:pan-y;position:absolute;left:50%;top:0;transform:translateX(-50%)}
+.sorry-icu{display:none}.no-icu .sorry-icu{display:block}.no-icu #icu-keys,.no-icu .see canvas{display:none}
+.no-icu .see{background:#0a0a0c url(icu/still.jpg) center/cover no-repeat}
+.lost{align-items:end}.home{display:flex;flex-direction:column;gap:6px;justify-self:end}.home a{min-height:44px;display:inline-flex;align-items:center;font-weight:600;color:var(--paper)}
 /* The shelf */
+.kinds{position:relative;gap:2px clamp(18px,2.6vw,36px);margin-top:clamp(20px,2.4vw,34px);font-size:clamp(18px,1.5vw,21px)}
+.kinds{row-gap:14px}
+.kinds a{color:var(--titanium-light)}.kinds a:hover,.kinds a[aria-current]{color:var(--paper)}
+.mark-under{position:absolute;height:5px;pointer-events:none;background:var(--halo);transition:left .4s cubic-bezier(.3,1.2,.5,1),top .3s,width .4s}
+.mark-under:has(canvas){background:none}
+.sorting{view-transition-name:none}
+.sorting::view-transition-group(*){animation-duration:.45s}
+@keyframes melt-off{to{opacity:0;transform:translateY(70px) scaleY(1.12)}}
+@keyframes well-up{from{opacity:0;transform:translateY(-34px)}}
+.sorting::view-transition-old(*):only-child{animation:melt-off .4s ease-in both;transform-origin:50% 0}
+.sorting::view-transition-new(*):only-child{animation:well-up .45s ease-out both}
 .shelf{padding:clamp(20px,3vw,44px) var(--gutter) 0}
 .shelf h1{font-size:clamp(52px,8vw,112px)}
 .shelf>p{margin-top:12px;font-size:clamp(19px,1.8vw,24px);color:var(--titanium-light)}
 .shelf ul{list-style:none;margin:clamp(28px,4vw,56px) 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(44px,5vw,72px) clamp(20px,3vw,48px)}
-.shelf li:first-child{grid-column:1/-1}
+.shelf .wide{grid-column:1/-1}
 .shelf li{position:relative}
 .tile{position:relative;aspect-ratio:1/1;overflow:hidden;background:#060608}
-.shelf li:first-child .tile{aspect-ratio:auto;height:clamp(300px,36vw,560px)}
-.tile .shot,.tile #kali-shot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 40%;image-rendering:auto}
+.shelf .wide .tile{aspect-ratio:auto;height:clamp(300px,44vw,680px)}
+.shelf [data-kind=software] .shot{object-position:50% 12%}
+.tile .shot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 40%;image-rendering:auto}
 .tile canvas{pointer-events:none}
 .shelf h2{margin-top:18px;font-size:clamp(28px,3vw,44px)}
 .shelf h2 a{text-decoration-color:transparent;transition:text-decoration-color .2s}
@@ -78,12 +99,15 @@
 .no-blood #stage canvas,.no-blood .mixer{display:none}
 .sorry{display:none}.no-blood .sorry{display:block}
 @media(max-width:820px){
+  .home{justify-self:start}
   .how,.piece,.told-by ol,.told-more,.shelf ul{grid-template-columns:minmax(0,1fr)}
   .stage{height:calc(100svh - 440px)}
   .under{gap:18px;padding-top:18px}
   .stage.tall{height:calc(100svh - 300px)}
-  .shelf li:first-child{grid-column:auto}
-  .shelf li:first-child .tile{height:min(78vw,460px)}
+  .shelf .wide{grid-column:auto}
+  .shelf .wide .tile{height:min(86vw,520px)}
+  .melted{grid-template-columns:minmax(0,1fr)}
+  .shelf [data-kind=software] .tile{height:min(62vw,520px)}
 }
 @media(max-width:480px){.bar{font-size:16px}}
-@media(prefers-reduced-motion:reduce){#turn svg{transition:none}}
+@media(prefers-reduced-motion:reduce){.mark-under,#turn svg{transition:none}}

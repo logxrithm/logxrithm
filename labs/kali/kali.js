@@ -1,5 +1,4 @@
 // Kali. Drag the slider and each photo dissolves into the next, one dot at a time.
-// On the Labs shelf there's no slider, so she works her way from print to patina by herself.
 // Every photo is 960 x 1200, with the subject at about the same size and height.
 
 const stages = [
@@ -11,9 +10,7 @@ const stages = [
 ];
 const DOT = 2, W = 960 / DOT, H = 1200 / DOT;
 
-const box = document.getElementById('kali'), tile = !box.querySelector('input'), spare = document.createElement('div');
-if (tile) spare.innerHTML = '<input type="range" min="0" max="4" step="0.01" value="3"><output></output><div class="steps"></div><i class="tag"></i>';
-const find = (what) => box.querySelector(what) ?? spare.querySelector(what);
+const box = document.getElementById('kali'), find = (what) => box.querySelector(what);
 const canvas = find('canvas'), slider = find('input'), says = find('output'), steps = find('.steps'), tag = find('.tag');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const show = canvas.getContext('2d');
@@ -76,19 +73,9 @@ new IntersectionObserver((seen, eye) => {
   if (!seen.some((e) => e.isIntersecting)) return;
   eye.disconnect();
   Promise.all(stages.map(async (s) => { const p = new Image(); p.src = new URL(s.photo, import.meta.url); await p.decode(); return p; }))
-    .then((all) => { pictures = all; canvas.hidden = false; draw(); if (tile) wander(); })
-    .catch(() => { if (!tile) find('.bench-controls').hidden = true; tag.hidden = true; });
+    .then((all) => { pictures = all; canvas.hidden = false; draw(); })
+    .catch(() => { find('.bench-controls').hidden = true; tag.hidden = true; });
 }, { rootMargin: '800px' }).observe(box);
-
-// Print, copper, patina, and round again. The goal isn't real yet, so it stays off the shelf.
-function wander() {
-  let there = false, at = 3;
-  new IntersectionObserver(([v]) => { there = v.isIntersecting; }).observe(box);
-  if (!calm.matches) setInterval(() => {
-    if (!there || document.hidden) return;
-    go(at = at === 3 ? 0 : at + 1);   // then she rewinds
-  }, 2600);
-}
 
 const clip = box.querySelector('video');
 if (clip) {

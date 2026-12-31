@@ -1,6 +1,5 @@
 import { loadEngine } from './engine.js';
 import { makeLight } from './light.js';
-import './projects.js'; // fills in the project list
 
 const $ = (id) => document.getElementById(id);
 const SCENES = { visuals: 1, shape: 2 };

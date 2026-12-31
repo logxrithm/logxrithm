@@ -1,0 +1,486 @@
+/// I C U: it looks at you, blinks, drums its lashes and cries on the name below.
+///
+/// The lashes are fingers. Ten of them, so it's two hands, and each one has three bones. They live in three dimensions:
+/// when the lid comes down they swing toward you and drape over it, the way real lashes do.
+/// Everything is measured in eyes: 1 is half the width of the eye.
+namespace icu
+
+priv const TAU: f32 = 6.2831853
+priv const FINGERS: u64 = 10
+
+@inline
+priv fn ease(v: f32) -> f32 { let t = std.f32.clamp(v, 0.0, 1.0); t * t * (3.0 - 2.0 * t) }
+
+@inline
+priv fn mix(a: f32, b: f32, t: f32) -> f32 { a + (b - a) * t }
+
+/// The same number every time for the same spot, but no pattern you could see.
+priv fn chance(x: u64, seed: u64) -> f32 {
+    let n = (x * 7919 + seed * 1299709 + 13) % 2147483647
+    n = n * 48271 % 2147483647
+    n = n * 48271 % 2147483647
+    (n % 65536).to_f32() / 65536.0
+}
+
+/// Smooth bumps along a line. `v` must not be below 0.
+priv fn bumps(v: f32, seed: u64) -> f32 {
+    let i = v.to_u64()
+    mix(chance(i, seed), chance(i + 1, seed), ease(v - i.to_f32()))
+}
+
+/// Iridescence: pink, tangerine, gold, mint, sky, violet and round again. `t` goes round once for every 1.0.
+priv fn film(t: f32) -> (f32, f32, f32) {
+    let at = (t - std.f32.floor(t)) * 6.0
+    let f = at - std.f32.floor(at)
+    if at < 1.0 { return (1.0, 0.3 + 0.3 * f, 0.68 - 0.4 * f) }
+    if at < 2.0 { return (1.0, 0.6 + 0.3 * f, 0.28 + 0.04 * f) }
+    if at < 3.0 { return (1.0 - 0.72 * f, 0.9 + 0.1 * f, 0.32 + 0.36 * f) }
+    if at < 4.0 { return (0.28 - 0.02 * f, 1.0 - 0.16 * f, 0.68 + 0.32 * f) }
+    if at < 5.0 { return (0.26 + 0.4 * f, 0.84 - 0.36 * f, 1.0) }
+    (0.66 + 0.34 * f, 0.48 - 0.18 * f, 1.0 - 0.32 * f)
+}
+
+/// Where the lids are at `x`, from the middle of the eye, down is positive. A long almond with a dip at the inner corner.
+priv fn upper(x: f32) -> f32 {
+    let a = std.num.max(1.0 - x * x, 0.0)
+    0.0 - 0.56 * a * std.f32.sqrt(std.f32.sqrt(a)) * (1.0 - 0.12 * x) + 0.05 * x
+}
+
+priv fn lower(x: f32) -> f32 {
+    let a = std.num.max(1.0 - x * x, 0.0)
+    0.36 * a * std.f32.sqrt(a) * (1.0 + 0.16 * x) + 0.05 * x
+}
+
+/// The upper lid's edge right now. `shut` 0 is open, 1 is closed, below 0 is wide awake.
+priv fn lid(x: f32, shut: f32) -> f32 { mix(upper(x), lower(x) - 0.012, shut * 0.985) }
+
+@inline
+priv fn put(mut p: [u8], o: u64, r: f32, g: f32, b: f32) {
+    p[o] = (std.f32.clamp(r, 0.0, 1.0) * 255.0).to_u8()
+    p[o + 1] = (std.f32.clamp(g, 0.0, 1.0) * 255.0).to_u8()
+    p[o + 2] = (std.f32.clamp(b, 0.0, 1.0) * 255.0).to_u8()
+    p[o + 3] = 255u8
+}
+
+/// The edge of black glass: a white lip, then every color side by side, fading into the dark. 0 is the very edge.
+priv fn prism(edge: f32, along: f32) -> (f32, f32, f32) {
+    let c = film(along + edge * 1.05)
+    let on = ease((1.0 - edge) * 1.9)
+    let lip = ease((0.2 - edge) * 9.0)
+    (c.0 * on + lip, c.1 * on + lip, c.2 * on + lip)
+}
+
+/// How deep a spot is in the x of the pupil. `s` is how wide it's open.
+priv fn cross(x: f32, y: f32, s: f32) -> f32 {
+    let u = (x + y).abs() * 0.70710678
+    let v = (x - y).abs() * 0.70710678
+    let long = 0.3 + 0.42 * s
+    let fat = 0.085 + 0.1 * s
+    // Flat ends, like the letter in the name, with the corners just softened.
+    std.num.max(bar(u, v, long, fat), bar(v, u, long, fat))
+}
+
+@inline
+priv fn bar(u: f32, v: f32, long: f32, fat: f32) -> f32 {
+    let qx = u - long + 0.03
+    let qy = v - fat + 0.03
+    let ox = std.num.max(qx, 0.0)
+    let oy = std.num.max(qy, 0.0)
+    0.03 - std.f32.sqrt(ox * ox + oy * oy) - std.num.min(std.num.max(qx, qy), 0.0)
+}
+
+/// The eyeball and the lids. `cx`, `cy` and `size` are in dots.
+priv fn ball(mut pixels: [u8], w: u64, h: u64, cx: f32, cy: f32, size: f32, shut: f32, look_x: f32, look_y: f32, pupil: f32, time: f32) {
+    let dot = 1.0 / size
+    let x0 = std.num.max(cx - size * 1.32, 0.0).to_u64()
+    let x1 = std.num.min((cx + size * 1.32).to_u64(), w)
+    let y0 = std.num.max(cy - size * 1.05, 0.0).to_u64()
+    let y1 = std.num.min((cy + size * 0.8).to_u64(), h)
+    let iris = 0.345f32
+    for px in x0..x1 {
+        let x = (px.to_f32() + 0.5 - cx) * dot
+        let inside = x.abs() < 1.0
+        let top = lid(x, shut)
+        let low = lower(x)
+        let open_top = upper(x)
+        // How steep each lid is here, so its edge is as thick at the corners as in the middle.
+        let steep1 = (lid(x + 0.01, shut) - lid(x - 0.01, shut)) * 50.0
+        let steep2 = (lower(x + 0.01) - lower(x - 0.01)) * 50.0
+        let flat1 = 1.0 / std.f32.sqrt(1.0 + steep1 * steep1)
+        let flat2 = 1.0 / std.f32.sqrt(1.0 + steep2 * steep2)
+        for py in y0..y1 {
+            let y = (py.to_f32() + 0.5 - cy) * dot
+            let r = 0.0f32
+            let g = 0.0f32
+            let b = 0.0f32
+            if inside && y > top && y < low {
+                let round = std.num.max(1.0 - x * x * 0.86 - y * y * 1.5, 0.0)
+                let shade = ease((y - top) * 5.2) * (0.45 + 0.55 * ease((low - y) * 9.0))
+                let lit = std.f32.clamp(round * (1.08 - 0.35 * x - 0.5 * y), 0.0, 1.0) * shade
+                // White of the eye: pearl. White where the light lands, colors where it turns away.
+                let c = film(0.62 + x * 0.42 - y * 0.5 + time * 0.012)
+                let turn = lit * (1.0 - lit) * 2.3
+                let white = ease(lit * 1.15 - 0.08)
+                r = white * 1.02 + c.0 * turn * 0.5
+                g = white * 1.02 + c.1 * turn * 0.5
+                b = white * 1.02 + c.2 * turn * 0.5
+                let dx = (x - look_x) / iris
+                let dy = (y - look_y) / iris
+                let q = std.f32.sqrt(dx * dx + dy * dy)
+                if q < 1.16 {
+                    let angle = std.f32.atan2(dy, dx) / TAU + 0.5
+                    let swirl = angle + q * 0.16 * std.f32.sin(time * 0.23)
+                    let s = swirl - std.f32.floor(swirl)
+                    let wrap = ease(s * 12.0) * ease((1.0 - s) * 12.0)
+                    let thread = mix(0.5, bumps(s * 58.0, 7) * 0.65 + bumps(s * 131.0 + q * 2.0, 8) * 0.35, wrap)
+                    let ripple = 0.055 * std.f32.sin(angle * TAU * 3.0 + time * 0.5) + 0.03 * std.f32.sin(angle * TAU * 8.0 - time * 0.8)
+                    let i = film(q * 0.95 + ripple - time * 0.05 + 0.12 * thread)
+                    let deep = cross(dx, dy, pupil)
+                    let light = (0.5 + 0.75 * thread) * (0.62 + 0.5 * ease((q - 0.2) * 1.8)) * (1.0 - 0.94 * ease((q - 0.8) * 5.6))
+                    light *= 0.42 + 0.58 * ease((y - top) * 4.6)
+                    light *= 1.0 + 0.45 * (0.0 - dx * 0.25 + dy * 0.75)
+                    let ir = i.0 * light
+                    let ig = i.1 * light
+                    let ib = i.2 * light
+                    // The x: a hole with a hot rim.
+                    let rim = ease(1.0 - (deep + 0.045).abs() * 17.0)
+                    ir = mix(ir, 1.0, rim)
+                    ig = mix(ig, 1.0, rim)
+                    ib = mix(ib, 1.0, rim)
+                    let hole = ease((deep + 0.012) * 40.0)
+                    ir *= 1.0 - hole
+                    ig *= 1.0 - hole
+                    ib *= 1.0 - hole
+                    let on = ease((1.06 - q) * 12.0)
+                    r = mix(r, ir, on)
+                    g = mix(g, ig, on)
+                    b = mix(b, ib, on)
+                }
+                // The window it's looking at: four panes. It stays put while the eye moves.
+                let gx = x - look_x * 0.5 + 0.13
+                let gy = y - look_y * 0.5 + 0.13
+                if gx.abs() < 0.075 && gy.abs() < 0.075 && gx.abs() > 0.009 && gy.abs() > 0.009 { let k = ease((y - top) * 9.0); r = mix(r, 1.0, k); g = mix(g, 1.0, k); b = mix(b, 1.0, k) }
+            } else if y < top && y > open_top - 0.5 && x.abs() < 1.25 {
+                // Folds above the lid, like ripples running away from it, each fainter than the last.
+                let reach = x / 1.22
+                let a = std.num.max(1.0 - reach * reach, 0.0)
+                let base = mix(upper(x * 0.82), top, 0.0)
+                let away = (base - y) / (0.35 + 0.65 * a)
+                if shut > 0.02 && inside && y > open_top {
+                    // The lid itself, coming down: black glass with a sheen.
+                    let t = (y - open_top) / std.num.max(top - open_top, 0.001)
+                    let c = film(0.1 + x * 0.35 + t * 0.4)
+                    let sheen = ease(1.0 - (t - 0.55).abs() * 2.6) * 0.42 * (1.0 - x * x) + 0.1
+                    r = c.0 * sheen
+                    g = c.1 * sheen
+                    b = c.2 * sheen
+                }
+                let ring = away / 0.115 - 0.75
+                if away > 0.04 && ring < 3.2 {
+                    let part = ring - std.f32.floor(ring + 0.5)
+                    let line = ease(1.0 - part.abs() * 5.0) * a * (1.0 - ease(ring / 3.1)) * 0.85
+                    let c = film(0.5 + x * 0.3 + ring * 0.16)
+                    r += c.0 * line
+                    g += c.1 * line
+                    b += c.2 * line
+                }
+            } else if y > low && y < low + 0.3 && x.abs() < 1.1 {
+                let a = std.num.max(1.0 - x * x / 1.2, 0.0)
+                let away = (y - low) / 0.13 - 0.8
+                let line = ease(1.0 - away.abs() * 5.0) * a * 0.4
+                let c = film(0.9 - x * 0.3)
+                r += c.0 * line
+                g += c.1 * line
+                b += c.2 * line
+            }
+            // Both lids end in a fat bead of glass.
+            if x.abs() < 1.06 {
+                let thick = 0.034 + 0.018 * std.num.max(1.0 - x * x, 0.0)
+                let d1 = thick - (y - top).abs() * flat1 - std.num.max(x.abs() - 1.0, 0.0)
+                let d2 = thick * 0.8 - (y - low).abs() * flat2 - std.num.max(x.abs() - 1.0, 0.0)
+                let d = std.num.max(d1, d2)
+                if d > 0.0 { let c = prism(d / (thick * 1.15), 0.3 + x * 0.55 + (if d2 > d1 { 0.4 } else { 0.0 })); r = c.0; g = c.1; b = c.2 }
+            }
+            put(mut pixels, (py * w + px) * 4, r, g, b)
+        }
+    }
+}
+
+/// One finger, drawn over whatever is there. Every bone is a tapered rod between two joints.
+priv fn finger(mut pixels: [u8], w: u64, h: u64, joints: [f32], along: f32) {
+    // joints: x, y, radius, four of them, in dots
+    let x0 = 1000000.0f32
+    let y0 = 1000000.0f32
+    let x1 = 0.0f32
+    let y1 = 0.0f32
+    for j in 0..4u64 {
+        let r = joints[j * 3 + 2] * 1.2 + 1.0
+        x0 = std.num.min(x0, joints[j * 3] - r)
+        y0 = std.num.min(y0, joints[j * 3 + 1] - r)
+        x1 = std.num.max(x1, joints[j * 3] + r)
+        y1 = std.num.max(y1, joints[j * 3 + 1] + r)
+    }
+    if x1 <= 0.0 || y1 <= 0.0 { return }
+    let ax = std.num.max(x0, 0.0).to_u64()
+    let ay = std.num.max(y0, 0.0).to_u64()
+    let bx = std.num.min(x1.to_u64() + 1, w)
+    let by = std.num.min(y1.to_u64() + 1, h)
+    let fat = joints[2]
+    for py in ay..by {
+        for px in ax..bx {
+            let x = px.to_f32() + 0.5
+            let y = py.to_f32() + 0.5
+            let deep = 0.0 - 99.0f32
+            let where = 0.0f32
+            let across = 0.0f32
+            for j in 0..3u64 {
+                let ux = joints[j * 3 + 3] - joints[j * 3]
+                let uy = joints[j * 3 + 4] - joints[j * 3 + 1]
+                let long2 = std.num.max(ux * ux + uy * uy, 0.01)
+                let t = std.f32.clamp(((x - joints[j * 3]) * ux + (y - joints[j * 3 + 1]) * uy) / long2, 0.0, 1.0)
+                let dx = x - joints[j * 3] - ux * t
+                let dy = y - joints[j * 3 + 1] - uy * t
+                // Slimmer between the knuckles.
+                let waist = 1.0 - 0.09 * std.f32.sin(t * 3.14159) * (if j == 2 { 0.3 } else { 1.0 })
+                let d = mix(joints[j * 3 + 2], joints[j * 3 + 5], t) * waist - std.f32.sqrt(dx * dx + dy * dy)
+                if d > deep { deep = d; where = j.to_f32() + t; across = (dx * uy - dy * ux) / std.f32.sqrt(long2) }
+            }
+            if deep <= 0.0 { continue }
+            let edge = deep / std.num.max(fat * 0.66, 3.0)
+            let c = prism(edge, along + where * 0.17)
+            let r = c.0
+            let g = c.1
+            let b = c.2
+            let half = mix(fat, joints[11], std.f32.clamp(where / 3.0, 0.0, 1.0))
+            // Two creases at each knuckle.
+            for k in 1..3u64 {
+                let off = (where - k.to_f32()).abs()
+                let bow = off - 0.045 - 0.05 * (across / half) * (across / half)
+                let line = ease(1.0 - bow.abs() * 26.0) * ease((edge - 0.35) * 3.0) * 0.75
+                r += line
+                g += line * 0.9
+                b += line
+            }
+            // Painted nails, of course.
+            if where > 2.44 {
+                let n = 1.0 - (where - 2.76) * (where - 2.76) * 11.0 - (across / half) * (across / half) * 2.3
+                if n > 0.0 {
+                    let shine = ease(n * 3.0)
+                    let p = film(along + 0.5 + where * 0.3)
+                    let glint = ease((0.0 - across / half - 0.1) * 5.0) * ease((0.45 + across / half) * 5.0) * 0.6
+                    r = mix(r, 0.35 + 0.65 * p.0 + glint, shine)
+                    g = mix(g, 0.35 + 0.65 * p.1 + glint, shine)
+                    b = mix(b, 0.35 + 0.65 * p.2 + glint, shine)
+                }
+            }
+            put(mut pixels, (py * w + px) * 4, r, g, b)
+        }
+    }
+}
+
+/// Both hands. `late` is how far down they are, `splay` spreads them when it's startled, `wave` 0 to 1 is a hello.
+priv fn hands(mut pixels: [u8], w: u64, h: u64, cx: f32, cy: f32, size: f32, shut: f32, late: f32, time: f32, splay: f32, wave: f32) {
+    let joints = Vec.filled<f32>(12, 0.0)
+    // From the outside in, so the middle ones sit on top.
+    for k in 0..FINGERS {
+        let i = if k % 2 == 0 { k / 2 } else { FINGERS - 1 - k / 2 }
+        let on_left = i < 5
+        let n = if on_left { i } else { 9 - i }                     // 0 is the little finger, 4 the thumb
+        let side = if on_left { 0.0 - 1.0f32 } else { 1.0f32 }
+        let x = side * (0.86 - n.to_f32() * 0.178)
+        let long = if n == 0 { 0.6f32 } else if n == 1 { 0.8f32 } else if n == 2 { 0.9f32 } else if n == 3 { 0.82f32 } else { 0.6f32 }
+        let plump = if n == 0 { 0.063f32 } else if n == 4 { 0.082f32 } else { 0.075f32 }
+        // Drumming: one after the other, from the little finger in.
+        let beat = time * 0.42 - n.to_f32() * 0.085 - (if on_left { 0.0 } else { 0.31 })
+        let tap = beat - std.f32.floor(beat)
+        let drum = ease(tap * 7.0) * ease((0.34 - tap) * 6.0)
+        let sway = std.f32.sin(time * 0.7 + i.to_f32() * 0.9) * 0.05
+        let hello = wave * std.f32.sin(time * 9.0 - n.to_f32() * 0.8) * 0.3
+        let fan = side * (1.02 - n.to_f32() * 0.225) * (1.0 + 0.2 * splay) + sway * 0.6
+        // How far it leans toward you, and how much each joint adds.
+        let down = std.f32.clamp(late, 0.0, 1.0)
+        let pitch = 0.1 - 0.2 * splay + drum * 0.1 + hello + down * 1.75
+        let curl = (0.26 + 0.06 * std.f32.sin(time * 0.5 + i.to_f32() * 1.7)) * (1.0 - 0.75 * splay) + drum * 0.3 + down * 0.16
+        let lean = fan
+        let z = 0.0f32
+        let jx = x
+        let jy = lid(x, shut) - 0.01
+        for j in 0..4u64 {
+            let near = 1.0 / (1.0 - z * 0.3)
+            joints[j * 3] = cx + jx * size
+            joints[j * 3 + 1] = cy + jy * size
+            joints[j * 3 + 2] = plump * (if j == 0 { 1.1 } else if j == 1 { 1.02 } else if j == 2 { 0.88 } else { 0.66 }) * near * size
+            if j < 3 {
+                let bone = long * (if j == 0 { 0.44 } else if j == 1 { 0.32 } else { 0.24 })
+                jx += std.f32.sin(lean) * bone * (0.55 + 0.45 * std.f32.cos(pitch).abs())
+                jy -= std.f32.cos(lean) * bone * std.f32.cos(pitch)
+                z += std.f32.sin(pitch) * bone
+                pitch += curl
+                lean += side * (0.1 - 0.17 * (n.to_f32() - 1.0) * 0.4) + (if j == 0 { 0.0 - side * 0.2 } else { 0.0 - side * 0.06 }) - side * drum * 0.12
+            }
+        }
+        finger(mut pixels, w, h, joints, i.to_f32() * 0.13 + 0.05)
+    }
+}
+
+/// Joins two shapes with a soft neck, the way liquid does. Both are depths: above 0 is inside.
+@inline
+priv fn join(a: f32, b: f32, soft: f32) -> f32 {
+    let k = std.num.max(soft - (a - b).abs(), 0.0) / soft
+    std.num.max(a, b) + k * k * soft * 0.25
+}
+
+/// How deep the tears are at every dot, in dots. They start in the lower lid and run down as `flow` goes from 0 to 1.
+/// `floor` is how far down the longest ones get, in eyes.
+priv fn weep(mut depth: [f32], w: u64, h: u64, cx: f32, cy: f32, size: f32, time: f32, flow: f32, floor: f32, from: u64) {
+    let dot = 1.0 / size
+    let streams = 11u64
+    for i in 0..depth.len() { depth[i] = 0.0 - 1.0 }
+    let x0 = std.num.max(cx - size * 1.02, 0.0).to_u64()
+    let x1 = std.num.min((cx + size * 1.02).to_u64(), w)
+    // The skin of the lid, so the streams grow out of it.
+    for px in x0..x1 {
+        let x = (px.to_f32() + 0.5 - cx) * dot
+        let low = lower(x) + 0.022
+        for py in from..h {
+            let y = (py.to_f32() + 0.5 - cy) * dot
+            depth[py * w + px] = low - y
+        }
+    }
+    for i in 0..streams {
+        let big = chance(i, 21)
+        let x = (i.to_f32() - 5.0) * 0.153 + (chance(i, 22) - 0.5) * 0.09
+        let start = lower(x)
+        let fat = 0.017 + 0.036 * big * big + (if i % 3 == 1 { 0.014 } else { 0.0 })
+        // Long and short ones, and every one keeps changing its mind.
+        let reach = if i % 3 == 1 { 0.86 + 0.14 * chance(i, 23) } else { 0.16 + 0.5 * chance(i, 23) }
+        let slow = 5.0 + 6.0 * chance(i, 24)
+        let at = time / slow + chance(i, 25)
+        let turn = at.to_u64()
+        let part = at - turn.to_f32()
+        let long = (floor - start) * reach
+        let grown = ease(flow * 1.5 - chance(i, 26) * 0.5)
+        let part2 = if part < 0.78 { part / 0.78 } else { 1.0 - ease((part - 0.78) / 0.1) }
+        let tip = start + long * grown * (0.86 + 0.14 * part2 * part2)
+        let since = (part - 0.78) * slow
+        let drop = if part > 0.78 && grown > 0.95 { start + long + 0.03 + since * since * 1.6 } else { 99.0 }
+        let pace = 0.16 + 0.16 * chance(i, 27)
+        let left = std.num.max(cx + (x - 0.2) * size, 0.0).to_u64()
+        let right = std.num.min(std.num.max(cx + (x + 0.2) * size, 0.0).to_u64(), w)
+        for py in from..h {
+            let y = (py.to_f32() + 0.5 - cy) * dot
+            if y < start - 0.12 || (y > tip + 0.2 && (y - drop).abs() > 0.15) { continue }
+            // It wanders a little on the way down, always along the same path.
+            let v = y - start
+            let bend = 0.022 * std.f32.sin(v * 5.2 + i.to_f32() * 1.9) + 0.012 * std.f32.sin(v * 11.0 + i.to_f32())
+            // Beads slide down it, slowly and then faster.
+            let bead = v / 0.42 - time * pace + chance(i, 28) * 7.0 + 400.0
+            let b = bead - std.f32.floor(bead)
+            let lump = ease(b * 1.35) * ease((1.0 - b) * 5.5)
+            let ends = ease(1.0 - (tip - y) / 0.11)
+            let wide = fat * (0.62 + 0.62 * lump) * (1.0 - 0.35 * ends) + (0.013 + fat * 0.55) * ends
+            let past = std.num.max(y - tip, 0.0)
+            for px in left..right {
+                let u = (px.to_f32() + 0.5 - cx) * dot - x - bend * ease(v * 4.0)
+                let k = py * w + px
+                let d = wide - std.f32.sqrt(u * u + past * past)
+                if d > 0.0 - 0.1 { depth[k] = join(depth[k], d, 0.07) }
+                let fall = y - drop
+                let tall = if fall < 0.0 { fall * 0.6 } else { fall }
+                depth[k] = std.num.max(depth[k], 0.012 + fat * 0.5 - std.f32.sqrt(u * u + tall * tall))
+            }
+        }
+    }
+    for i in 0..depth.len() { depth[i] *= size }
+}
+
+/// The word, and the tears over it. The tears are lenses: whatever is behind them bends.
+/// `word` is the name, already printed, one pixel to a dot.
+priv fn wash(mut pixels: [u8], word: [u8], depth: [f32], w: u64, h: u64, cx: f32, cy: f32, size: f32, time: f32, from: u64) {
+    let dot = 1.0 / size
+    let rim = std.num.max(size * 0.05, 3.5)
+    for py in from..h {
+        let y = (py.to_f32() + 0.5 - cy) * dot
+        for px in 0..w {
+            let k = py * w + px
+            let o = k * 4
+            let x = (px.to_f32() + 0.5 - cx) * dot
+            let deep = depth[k]
+            let below = y > lower(x) + 0.028
+            if deep <= 0.0 || !below {
+                if word[o + 3] > 0u8 && below { let on = word[o + 3].to_f32() / 65025.0; put(mut pixels, o, word[o].to_f32() * on, word[o + 1].to_f32() * on, word[o + 2].to_f32() * on) }
+                continue
+            }
+            let gx = if px > 0 && px + 1 < w { depth[k + 1] - depth[k - 1] } else { 0.0 }
+            let gy = if py > 0 && py + 1 < h { depth[k + w] - depth[k - w] } else { 0.0 }
+            let edge = deep / rim
+            // Round like a rod of glass: steep at the sides, flat along the middle.
+            let steep = (1.0 - ease(edge * 0.8)) * 0.5
+            let sx = std.f32.clamp(px.to_f32() - gx * steep * rim * 1.5, 0.0, w.to_f32() - 1.0).to_u64()
+            let sy = std.f32.clamp(py.to_f32() - gy * steep * rim * 1.5, 0.0, h.to_f32() - 1.0).to_u64()
+            let s = (sy * w + sx) * 4
+            let on = word[s + 3].to_f32() / 255.0
+            let along = 0.3 + x * 0.5 + y * 0.42 - time * 0.07
+            let c = film(along + edge * 0.5)
+            let lip = ease((0.2 - edge) * 8.0)
+            let fill = 0.5 + 0.5 * ease((0.75 - edge) * 1.6)
+            // A long soft reflection down the left side.
+            let shine = ease(gx * steep * 3.4 - 0.55) * ease(edge * 3.0) * 0.85
+            let r = mix(c.0 * fill, word[s].to_f32() / 255.0 * (0.12 + 0.88 * c.0), on * 0.85)
+            let g = mix(c.1 * fill, word[s + 1].to_f32() / 255.0 * (0.12 + 0.88 * c.1), on * 0.85)
+            let b = mix(c.2 * fill, word[s + 2].to_f32() / 255.0 * (0.12 + 0.88 * c.2), on * 0.85)
+            put(mut pixels, o, r + lip + shine, g + lip + shine, b + lip + shine)
+        }
+    }
+}
+
+/// The whole picture. `pose` holds, in this order: middle x, middle y and size in dots, how shut it is, where it looks (x, y),
+/// how wide the pupil is, the time in seconds, how startled it is, how much it's waving, how far the tears have run, how far
+/// down they may go, in eyes, and how shut the hands are, which trails a little behind the lid. `depth` is scratch paper, w * h.
+pub fn draw(mut pixels: [u8], mut depth: [f32], word: [u8], pose: [f32], w: u64, h: u64) {
+    if pixels.len() != w * h * 4 || word.len() != w * h * 4 || depth.len() != w * h || pose.len() < 13 || w < 8 || h < 8 || pose[2] < 8.0 { return }
+    for i in 0..w * h { pixels[i * 4] = 0u8; pixels[i * 4 + 1] = 0u8; pixels[i * 4 + 2] = 0u8; pixels[i * 4 + 3] = 255u8 }
+    let from = std.f32.clamp(pose[1] - pose[2] * 0.1, 0.0, h.to_f32()).to_u64()
+    ball(mut pixels, w, h, pose[0], pose[1], pose[2], pose[3], pose[4], pose[5], pose[6], pose[7])
+    weep(mut depth, w, h, pose[0], pose[1], pose[2], pose[7], pose[10], pose[11], from)
+    wash(mut pixels, word, depth, w, h, pose[0], pose[1], pose[2], pose[7], from)
+    hands(mut pixels, w, h, pose[0], pose[1], pose[2], pose[3], pose[12], pose[7], pose[8], pose[9])
+}
+
+@export("icu_draw")
+pub fn icu_draw(mut pixels: [u8], mut depth: [f32], word: [u8], pose: [f32], w: u32, h: u32) { draw(mut pixels, mut depth, word, pose, w.to_u64(), h.to_u64()) }
+
+@export("icu_root")
+pub fn root() -> u32 {
+    let depth = Vec.filled<f32>(64, 0.0)
+    let pose = Vec.filled<f32>(13, 0.0)
+    let word = Vec.filled<u8>(256, 0u8)
+    let pixels = Vec.filled<u8>(256, 0u8)
+    let dots = Vec.filled<u8>(16, 0u8)
+    let crowd = Vec.filled<f32>(32, 0.0)
+    sand.drip_sand(mut dots, mut crowd, 4u32)
+    let was = Vec.filled<u8>(64, 0u8)
+    let now = Vec.filled<u8>(64, 0u8)
+    let spill = Vec.filled<f32>(60, 0.0)
+    let still = Vec.filled<f32>(256, 0.0)
+    let tile = Vec.filled<u8>(4096, 9u8)
+    silt.logx_silt(mut pixels, was, mut now, mut spill, tile, still, 8u32, 8u32, 8u32, 8u32, 0.5, 1.0, 0.016, 0u32, 2u32)
+    icu_draw(mut pixels, mut depth, word, pose, 8u32, 8u32)
+    pixels[0].to_u32()
+}
+
+test "shut means shut, open means open" {
+    for i in 0..19u64 {
+        let x = i.to_f32() / 10.0 - 0.9
+        assert lid(x, 0.0) < lower(x) - 0.05
+        assert (lid(x, 1.0) - lower(x)).abs() < 0.03
+    }
+}
+
+test "the pupil is an x: arms on the diagonals, nothing between them" {
+    assert cross(0.0, 0.0, 0.6) > 0.0
+    assert cross(0.2, 0.2, 0.6) > 0.0
+    assert cross(0.2, 0.0 - 0.2, 0.6) > 0.0
+    assert cross(0.45, 0.0, 0.6) < 0.0
+    assert cross(0.0, 0.45, 0.6) < 0.0
+}
