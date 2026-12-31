@@ -9,7 +9,7 @@ There's no build step. What's in this folder is what gets served.
 | `404.html` | What people see when a link is broken. The eye can't find them |
 | `css/site.css` | Brand colors at the top, then each section in page order |
 | `engine/silt.blood` | **Silt, the dithering made for this site.** The how and why are at the top of the file |
-| `labs/index.html` | **The project list. Add a project here first**, then to the peek in `index.html` if it's the newest |
+| `labs/index.html` | **The project list. Add a project here first**, then swap it into "Fresh from Labs" in `index.html`. That section always shows the newest one of each kind: Software, Digital media, Physical media |
 | `cursor/` | The cursors, drawn in Blood. `plus` and `hand` are in use, `saved/` keeps the others we tried. `node make.mjs` makes them all |
 | `js/written/` | "Written in Blood", the last line on every page |
 | `js/kinds.js` | Software, Digital media, Physical media: the names the menu and the shelf use |
