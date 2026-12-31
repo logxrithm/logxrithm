@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <title>I C U, by Logxrithm</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="An eye with fingers for lashes. It looks at you.">
+<meta name="description" content="An eye that cries more eyes. They all look at you.">
 <meta name="theme-color" content="#0a0a0c">
 <meta property="og:title" content="I C U, by Logxrithm">
-<meta property="og:description" content="An eye with fingers for lashes. It looks at you.">
+<meta property="og:description" content="An eye that cries more eyes. They all look at you.">
 <meta property="og:image" content="https://logxrithm.com/labs/icu/still.jpg">
 <link rel="icon" href="../../favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
 <link rel="stylesheet" href="../../css/site.css?v=f2c778f9">
-<link rel="stylesheet" href="../labs.css?v=d2c173fc">
+<link rel="stylesheet" href="../labs.css?v=a2df4525">
 <script>if(/^#from-(sand|grid)$/.test(location.hash))document.documentElement.classList.add("arriving")</script>
 </head>
 <body>
@@ -28,21 +28,25 @@
 
 <main>
 <section class="piece-stage" aria-labelledby="name">
-  <div class="stage see" id="icu"><canvas role="img" aria-label="An eye made of black glass and rainbow light. Its pupil is an x, its lashes are ten fingers, and it cries onto the word Logxrithm. It follows your pointer."></canvas></div>
+  <div class="stage see crowd" id="icu"><canvas role="img" aria-label="A giant eye made of black glass and rainbow light, crying. Every tear that lands hatches into a small eye, and they pile up on the floor, watching you."></canvas></div>
   <div class="under">
     <div>
       <p class="kind">Digital media</p>
       <h1 id="name">I C U</h1>
-      <p>Move around. It's watching. Poke it if you must, but it won't take it well.</p>
-      <p class="sorry-icu">Your browser couldn't start the engine, so here's a picture of it.</p>
+      <p>Pull her. Poke her. Or leave her alone and see what happens.</p>
+      <p class="sorry-icu">Your browser couldn't start the engine, so here's a picture of her.</p>
     </div>
     <div class="mixer" id="icu-keys">
       <div class="options">
-        <button class="option" id="blink" type="button"><svg viewBox="0 0 11 11" aria-hidden="true"><path d="M0 4h1v1h1v1h2v1h3V6h2V5h1V4h1v2h-1v1H9v1H7v1H4V8H2V7H1V6H0z"/></svg><span>Blink</span></button>
-        <button class="option" id="wave" type="button"><svg viewBox="0 0 11 11" aria-hidden="true"><path d="M1 3h1v3h1V1h1v4h1V0h1v5h1V1h1v5h1V4h1v3H9v2H8v2H3V9H2V7H1z"/></svg><span>Wave</span></button>
         <button class="option" id="cry" type="button"><svg viewBox="0 0 11 11" aria-hidden="true"><path d="M5 0h1v2h1v2h1v1h1v4H8v1H7v1H4v-1H3V9H2V5h1V4h1V2h1z"/></svg><span>Cry</span></button>
+        <button class="option" id="shake" type="button"><svg viewBox="0 0 11 11" aria-hidden="true"><path d="M3 1h5v9H3zM0 3h1v2H0zM0 6h1v2H0zM10 3h1v2h-1zM10 6h1v2h-1zM1 5h1v1H1zM9 5h1v1H9z"/></svg><span>Shake</span></button>
+        <button class="option" id="mirror" type="button" aria-pressed="false"><svg viewBox="0 0 11 11" aria-hidden="true"><path d="M3 0h5v1H3zM2 1h1v1H2zM8 1h1v1H8zM1 2h1v7H1zM9 2h1v7H9zM2 9h1v1H2zM8 9h1v1H8zM3 10h5v1H3zM4 3h3v3H4zM3 7h5v2H3z"/></svg><span>Mirror</span></button>
+        <button class="option" id="scream" type="button" aria-pressed="false"><svg viewBox="0 0 11 11" aria-hidden="true"><path d="M4 0h3v6H4zM2 4h1v3H2zM8 4h1v3H8zM3 7h1v1H3zM7 7h1v1H7zM4 8h3v1H4zM5 9h1v1H5zM3 10h5v1H3z"/></svg><span>Scream</span></button>
+        <button class="option" id="sound" type="button" aria-pressed="false"><svg viewBox="0 0 11 11" aria-hidden="true"><path d="M0 4h2v3H0zM2 3h1v5H2zM3 2h1v7H3zM4 1h1v9H4zM6 4h1v3H6zM8 2h1v1H8zM9 3h1v5H9zM8 8h1v1H8z"/></svg><span>Sound</span></button>
+        <button class="option" id="tilt" type="button" hidden><svg viewBox="0 0 11 11" aria-hidden="true"><path d="M2 2h7v1H2zM1 3h1v5H1zM9 3h1v5H9zM2 8h7v1H2zM5 5h1v1H5z"/></svg><span>Tilt</span></button>
         <button class="option" id="hold" type="button" data-held="false"><svg viewBox="0 0 11 11" aria-hidden="true"><path class="stop" d="M2 1h2v9H2zM7 1h2v9H7z"/><path class="play" d="M2 1h2v1h2v1h2v2h1v1H8v2H6v1H4v1H2z"/></svg><span>Hold</span></button>
       </div>
+      <p class="told" id="told" role="status"></p>
     </div>
   </div>
 </section>
@@ -50,10 +54,19 @@
 <section class="how" data-seam>
   <h2>What am I looking at?</h2>
   <div>
-    <p>Two hands where the lashes should be. Ten fingers, three bones each, and they drum when it's bored. The pupil is the x from the name.</p>
-    <p>There's no video and no pictures in here. Every dot is worked out live in <a href="https://github.com/anomalyco/blood">Blood</a>, then laid down as sand. The tears are lenses, so the letters bend when one slides over them.</p>
-    <p>Yes, it knows when you leave the tab.</p>
+    <p>An eye with a crying problem. Every tear that lands hatches into a baby, and the babies watch you. When the floor is full she takes them all back, and opens with a new pupil. There are five.</p>
+    <p>Pull her and she stretches. Tap a baby and it pops. On a phone, tip it and they roll.</p>
+    <p>There's no video and no pictures in here. Every tear, every bump and every dot is worked out live in <a href="https://blood-lang.org">Blood</a>. Mirror and Scream use your camera and microphone only while they're on. Nothing is saved, and nothing leaves your screen.</p>
+    <p>Yes, she knows when you leave the tab.</p>
   </div>
+</section>
+
+<section class="how first">
+  <div>
+    <h2>The first one had fingers</h2>
+    <p>Ten of them, where the lashes should be, crying onto my name. This one lost the fingers and gained a family.</p>
+  </div>
+  <img src="first.jpg" width="1200" height="630" loading="lazy" alt="The first version: a glass eye with an x for a pupil and ten fingers for lashes, crying rainbow tears onto the word Logxrithm.">
 </section>
 
 <p class="next">Next in Labs <a href="../lava-lamp/">Lava lamp sunset</a></p>
@@ -64,7 +77,7 @@
   <a class="mail" href="mailto:Logxrithm@gmail.com">Logxrithm@gmail.com</a>
   <div class="end"><span>© 2026 Logxrithm, Tucson, Arizona</span><a class="written" href="https://blood-lang.org">Written in Blood<span class="sr">, a programming language</span></a><span><a href="../../">Back to the front page</a></span></div>
 </footer>
-<script type="module" src="icu.js?v=385a843e"></script>
+<script type="module" src="bawl.js?v=4815333a"></script>
 <script type="module" src="../../js/bridge/bridge.js"></script>
 <script type="module" src="../../js/menu.js"></script>
 <script type="module" src="../../js/written/written.js?v=00dfe989"></script>

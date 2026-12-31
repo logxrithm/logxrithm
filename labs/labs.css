@@ -62,6 +62,11 @@
 .see,.tile.see{background:#0a0a0c}.see canvas{touch-action:pan-y;position:absolute;left:50%;top:0;transform:translateX(-50%)}
 .sorry-icu{display:none}.no-icu .sorry-icu{display:block}.no-icu #icu-keys,.no-icu .see canvas{display:none}
 .no-icu .see{background:#0a0a0c url(icu/still.jpg) center/cover no-repeat}
+.no-icu [data-lost]{background-image:url(icu/first.jpg)}
+.stage.crowd{height:calc(100vh - 320px);height:calc(100svh - 320px);min-height:380px}.crowd canvas{touch-action:auto}
+.crowd+.under .options{grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(76px,1fr))}
+#scream svg{transform:scale(calc(1 + var(--loud,0)*.7));transition:transform .08s}
+.first{padding-top:0;align-items:center}.first img{display:block;width:100%;height:auto;image-rendering:auto}
 .lost{align-items:end}.home{display:flex;flex-direction:column;gap:6px;justify-self:end}.home a{min-height:44px;display:inline-flex;align-items:center;font-weight:600;color:var(--paper)}
 /* The shelf */
 .kinds{position:relative;gap:2px clamp(18px,2.6vw,36px);margin-top:clamp(20px,2.4vw,34px);font-size:clamp(18px,1.5vw,21px)}
@@ -104,6 +109,8 @@
   .stage{height:calc(100svh - 440px)}
   .under{gap:18px;padding-top:18px}
   .stage.tall{height:calc(100svh - 300px)}
+  .stage.crowd{height:calc(100svh - 250px)}
+  .crowd+.under .options{grid-template-columns:repeat(3,minmax(0,1fr))}
   .shelf .wide{grid-column:auto}
   .shelf .wide .tile{height:min(86vw,520px)}
   .melted{grid-template-columns:minmax(0,1fr)}

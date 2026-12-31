@@ -1,0 +1,779 @@
+/// I C U, the second one: she cries, and every tear hatches into an eye that looks at you.
+///
+/// All of it happens here: the tears, the pile, the taffy, the staring and every dot. The page only says where your
+/// finger is, which way is down, how loud you are and, if you let it, what the camera sees.
+/// Lengths are in dots. `State` is one long list of numbers: who she is, then her tears, her babies and the splashes.
+namespace bawl
+
+priv const TAU: f32 = 6.2831853
+priv const TEARS: u64 = 7
+priv const CROWD: u64 = 64          // the most babies there can ever be
+priv const SPLASH: u64 = 96
+priv const TEAR0: u64 = 64          // where each list starts, and how many numbers each thing takes
+priv const TEAR: u64 = 4
+priv const KID0: u64 = 96
+priv const KID: u64 = 10
+priv const BIT0: u64 = 736
+priv const BIT: u64 = 5
+pub const STATE: u64 = 1216
+priv const FACE: u64 = 72           // the camera picture is this many dots wide and high
+
+// Who she is
+priv const LUCK: u64 = 0
+priv const T: u64 = 1
+priv const CLOCK: u64 = 2
+priv const MODE: u64 = 3            // 0 crying, 1 everyone stares, 2 swallowing them
+priv const KIND: u64 = 4            // which pupil
+priv const HUE: u64 = 5
+priv const SAD: u64 = 6
+priv const SHUT: u64 = 7
+priv const BLINKED: u64 = 8
+priv const BLINK_AT: u64 = 9
+priv const LOOK_X: u64 = 10
+priv const LOOK_Y: u64 = 11
+priv const WIDE: u64 = 12
+priv const PULL_X: u64 = 13
+priv const PULL_Y: u64 = 14
+priv const PULL_VX: u64 = 15
+priv const PULL_VY: u64 = 16
+priv const GRAB_X: u64 = 17
+priv const GRAB_Y: u64 = 18
+priv const HELD: u64 = 19           // 1 while a finger has hold of her
+priv const SIZE: u64 = 20           // half the width of the eye
+priv const EX: u64 = 21
+priv const EY: u64 = 22
+priv const PACE: u64 = 23           // keeps falling the same speed at every size
+priv const MOST: u64 = 24
+priv const KIDS: u64 = 25
+priv const BITS: u64 = 26
+priv const LAST_X: u64 = 27
+priv const LAST_Y: u64 = 28
+priv const SEEN: u64 = 29
+priv const DOWN_X: u64 = 30
+priv const DOWN_Y: u64 = 31
+priv const DOWN_AT: u64 = 32
+priv const WAS: u64 = 33            // what the finger was doing last time
+priv const W: u64 = 34
+priv const H: u64 = 35
+priv const SHOOK: u64 = 36
+// What just happened, for the sounds. The page reads these and sets them back to 0.
+priv const DID_LAND: u64 = 40
+priv const DID_POP: u64 = 41
+priv const DID_STARE: u64 = 42
+priv const DID_MELT: u64 = 43
+priv const DID_OPEN: u64 = 44
+priv const DID_POKE: u64 = 45
+priv const DID_SNAP: u64 = 46
+
+@inline
+priv fn clamp01(v: f32) -> f32 { std.f32.clamp(v, 0.0, 1.0) }
+@inline
+priv fn ease(v: f32) -> f32 { let t = clamp01(v); t * t * (3.0 - 2.0 * t) }
+@inline
+priv fn mix(a: f32, b: f32, t: f32) -> f32 { a + (b - a) * t }
+@inline
+priv fn long(x: f32, y: f32) -> f32 { std.f32.sqrt(x * x + y * y) }
+/// How much of the way to go in `dt` seconds, at `rate`. The same at any frame rate, near enough.
+@inline
+priv fn toward(rate: f32, dt: f32) -> f32 { 1.0 - fade(rate * dt) }
+/// e to the minus v, for v from 0 up.
+priv fn fade(v: f32) -> f32 {
+    let q = 1.0 + v * 0.0625 + v * v * 0.001953125 + v * v * v * 0.00004069
+    let a = 1.0 / q
+    let b = a * a
+    let c = b * b
+    let d = c * c
+    d * d
+}
+
+/// The next bit of luck, 0 to 1. The same seed always tells the same story.
+priv fn luck(mut s: [f32]) -> f32 {
+    let n = (s[LUCK].to_u64() * 1140671485 + 12820163) % 16777216
+    s[LUCK] = n.to_f32()
+    n.to_f32() / 16777216.0
+}
+
+/// Pink, tangerine, gold, mint, sky, violet and round again, once for every 1.0.
+priv fn film(t: f32) -> (f32, f32, f32) {
+    let at = (t - std.f32.floor(t)) * 6.0
+    let f = at - std.f32.floor(at)
+    if at < 1.0 { return (1.0, 0.3 + 0.3 * f, 0.68 - 0.4 * f) }
+    if at < 2.0 { return (1.0, 0.6 + 0.3 * f, 0.28 + 0.04 * f) }
+    if at < 3.0 { return (1.0 - 0.72 * f, 0.9 + 0.1 * f, 0.32 + 0.36 * f) }
+    if at < 4.0 { return (0.28 - 0.02 * f, 1.0 - 0.16 * f, 0.68 + 0.32 * f) }
+    if at < 5.0 { return (0.26 + 0.4 * f, 0.84 - 0.36 * f, 1.0) }
+    (0.66 + 0.34 * f, 0.48 - 0.18 * f, 1.0 - 0.32 * f)
+}
+
+/// The almond. 1 in the middle, 0 at the corners.
+@inline
+priv fn arc(u: f32) -> f32 { let a = std.num.max(1.0 - u * u, 0.0); a * std.f32.sqrt(std.f32.sqrt(a)) }
+@inline
+priv fn low(u: f32) -> f32 { 0.38 * arc(u) }
+@inline
+priv fn lid(u: f32, shut: f32) -> f32 { mix(0.0 - 0.6, 0.36, shut) * arc(u) }
+
+// ---- what happens
+
+pub fn start(mut s: [f32], seed: f32) {
+    if s.len() < STATE { return }
+    for i in 0..s.len() { s[i] = 0.0 }
+    s[LUCK] = std.f32.clamp(seed, 0.0, 1.0) * 16000000.0 + 7.0
+    s[LUCK] = std.f32.floor(s[LUCK])
+    s[SHUT] = 1.0
+    s[BLINKED] = 0.0 - 9.0
+    s[BLINK_AT] = 1.2
+    s[SEEN] = 0.0 - 99.0
+    s[SHOOK] = 0.0 - 9.0
+    s[WIDE] = 0.5
+    s[SIZE] = 1.0
+    for i in 0..TEARS {
+        let g = i.to_f32() * 0.618
+        s[TEAR0 + i * TEAR] = 0.0 - 0.66 + i.to_f32() * 0.23
+        s[TEAR0 + i * TEAR + 1] = luck(mut s) * 0.2
+        s[TEAR0 + i * TEAR + 2] = 0.35 + 0.5 * (g - std.f32.floor(g))
+        s[TEAR0 + i * TEAR + 3] = 0.7 + luck(mut s) * 0.6
+    }
+}
+
+/// A new screen size. Everybody keeps their place.
+pub fn place(mut s: [f32], w: f32, h: f32) {
+    if s.len() < STATE || w < 16.0 || h < 16.0 { return }
+    let size = std.num.min(w * 0.4, h * (if w > h { 0.275 } else { 0.225 }))
+    let k = size / s[SIZE]
+    let oh = s[H]
+    let ow = s[W]
+    s[SIZE] = size
+    s[W] = w
+    s[H] = h
+    s[EX] = w * 0.5
+    s[EY] = std.num.max(h * 0.27, size * 0.98)
+    s[PACE] = size / 39.0
+    s[MOST] = std.f32.floor(std.f32.clamp(w / size * 7.2, 18.0, CROWD.to_f32()))
+    s[PULL_X] = 0.0
+    s[PULL_Y] = 0.0
+    s[HELD] = 0.0
+    for i in 0..s[KIDS].to_u64() {
+        let o = KID0 + i * KID
+        s[o] = w * 0.5 + (s[o] - ow * 0.5) * k
+        s[o + 1] = h + (s[o + 1] - oh) * k
+        s[o + 4] *= k
+        s[o + 5] *= k
+    }
+    s[BITS] = 0.0
+}
+
+/// A tear lets go.
+priv fn drop(mut s: [f32], i: u64) {
+    let n = s[KIDS].to_u64()
+    if n >= CROWD { return }
+    let o = KID0 + n * KID
+    let d = TEAR0 + i * TEAR
+    let size = s[SIZE]
+    s[o] = s[EX] + s[d] * size
+    s[o + 1] = s[EY] + (low(s[d]) + s[d + 1]) * size
+    s[o + 2] = (luck(mut s) - 0.5) * 20.0
+    s[o + 3] = 30.0
+    s[o + 4] = size * 0.07
+    s[o + 5] = size * (0.15 + luck(mut s) * 0.09)
+    s[o + 6] = 0.0 - 1.0          // not hatched yet
+    s[o + 7] = 1.0 + luck(mut s) * 4.0
+    s[o + 8] = 1.0
+    s[KIDS] = (n + 1).to_f32()
+    s[d + 1] = 0.04
+}
+
+/// Pop one. The last in the list takes its place.
+priv fn pop(mut s: [f32], i: u64) {
+    let n = s[KIDS].to_u64()
+    if i >= n { return }
+    let o = KID0 + i * KID
+    let x = s[o]
+    let y = s[o + 1]
+    let r = s[o + 4]
+    let last = KID0 + (n - 1) * KID
+    for j in 0..KID { s[o + j] = s[last + j] }
+    s[KIDS] = (n - 1).to_f32()
+    for j in 0..9u64 {
+        let m = s[BITS].to_u64()
+        if m >= SPLASH { break }
+        let b = BIT0 + m * BIT
+        let a = j.to_f32() * 0.7
+        let go = 90.0 * (0.5 + luck(mut s))
+        s[b] = x
+        s[b + 1] = y
+        s[b + 2] = std.f32.cos(a) * go
+        s[b + 3] = std.f32.sin(a) * go - 60.0
+        s[b + 4] = r * (0.16 + luck(mut s) * 0.2)
+        s[BITS] = (m + 1).to_f32()
+    }
+    s[DID_POP] += 1.0
+}
+
+pub fn cry(mut s: [f32]) {
+    s[SAD] = 1.0
+    s[BLINKED] = s[T]
+    s[PULL_VY] = 160.0 * s[PACE]
+    s[GRAB_X] = s[EX]
+    s[GRAB_Y] = s[EY]
+    s[DID_POKE] += 1.0
+}
+
+pub fn shake(mut s: [f32]) {
+    if s[MODE] != 0.0 || s[T] - s[SHOOK] < 0.4 { return }
+    s[SHOOK] = s[T]
+    s[KIND] = 4.0
+    s[SAD] = 1.0
+    s[GRAB_X] = s[EX]
+    s[GRAB_Y] = s[EY]
+    s[PULL_VX] = (luck(mut s) - 0.5) * 700.0 * s[PACE]
+    s[PULL_VY] = 300.0 * s[PACE]
+    s[DID_SNAP] += 1.0
+    for i in 0..s[KIDS].to_u64() {
+        let o = KID0 + i * KID
+        s[o + 3] -= 200.0 + luck(mut s) * 220.0
+        s[o + 2] += (luck(mut s) - 0.5) * 300.0
+    }
+}
+
+/// The page's finger: `at` is 0 for nobody, 1 for a pointer passing by, 2 for a touch.
+priv fn touch(mut s: [f32], x: f32, y: f32, at: f32) {
+    let size = s[SIZE]
+    let was = s[WAS]
+    s[WAS] = at
+    if at > 0.0 { s[LAST_X] = x; s[LAST_Y] = y; s[SEEN] = s[T] }
+    if at == 2.0 && was != 2.0 {
+        s[DOWN_X] = x
+        s[DOWN_Y] = y
+        s[DOWN_AT] = s[T]
+        if s[MODE] == 0.0 && long((x - s[EX]) / 1.15, (y - s[EY]) * 1.7) < size {
+            s[HELD] = 1.0
+            s[GRAB_X] = x
+            s[GRAB_Y] = y
+            s[PULL_X] = 0.0
+            s[PULL_Y] = 0.0
+            s[PULL_VX] = 0.0
+            s[PULL_VY] = 0.0
+        }
+    }
+    if at == 2.0 && s[HELD] == 1.0 {
+        let dx = x - s[DOWN_X]
+        let dy = y - s[DOWN_Y]
+        let d = std.num.max(long(dx, dy), 0.001)
+        let give = size * 0.85 * (1.0 - fade(d / size / 0.85)) / d     // the further, the harder
+        s[SAD] = std.num.min(1.0, s[SAD] + std.num.min(long(dx * give - s[PULL_X], dy * give - s[PULL_Y]) / size, 0.03))
+        s[PULL_X] = dx * give
+        s[PULL_Y] = dy * give
+    }
+    if at != 2.0 && was == 2.0 {
+        let moved = long(s[LAST_X] - s[DOWN_X], s[LAST_Y] - s[DOWN_Y])
+        if s[T] - s[DOWN_AT] < 0.3 && moved < size * 0.13 {
+            if s[HELD] == 1.0 {
+                let more = std.num.min(1.0, s[SAD] + 0.5)
+                cry(mut s)
+                s[SAD] = more
+            } else if s[MODE] == 0.0 {
+                let hit = CROWD
+                for i in 0..s[KIDS].to_u64() {
+                    let o = KID0 + i * KID
+                    if s[o + 6] > 0.0 && long(s[o] - s[LAST_X], s[o + 1] - s[LAST_Y]) < s[o + 4] * 1.3 { hit = i }
+                }
+                if hit < CROWD { pop(mut s, hit) }
+            }
+        } else if s[HELD] == 1.0 { s[DID_SNAP] += 1.0 }
+        s[HELD] = 0.0
+    }
+}
+
+priv fn hatch(mut s: [f32], o: u64) { if s[o + 6] < 0.0 { s[o + 6] = 0.0; s[DID_LAND] += 1.0 } }
+
+/// One moment. `hand`: finger x, y and what it's doing, which way is down (x, y), how loud it is.
+pub fn live(mut s: [f32], hand: [f32], dt: f32) {
+    if s.len() < STATE || hand.len() < 6 || s[SIZE] < 4.0 { return }
+    s[T] += dt
+    s[CLOCK] += dt
+    s[SAD] = std.num.max(0.0, s[SAD] - dt * 0.22)
+    let t = s[T]
+    let size = s[SIZE]
+    let ex = s[EX]
+    let ey = s[EY]
+    let pace = s[PACE]
+    let w = s[W]
+    let h = s[H]
+    let loud = clamp01(hand[5])
+    touch(mut s, hand[0], hand[1], hand[2])
+    let there = hand[2] > 0.0
+    let touching = hand[2] == 2.0
+
+    // Where she looks. When you've gone, she looks around by herself.
+    let recent = t - s[SEEN] < 3.0
+    let ax = if recent { s[LAST_X] } else { ex + std.f32.sin(t * 0.7) * size * 2.0 }
+    let ay = if recent { s[LAST_Y] } else { ey + std.f32.cos(t * 0.43) * size * 2.0 + size }
+    let k = toward(11.0, dt)
+    s[LOOK_X] = mix(s[LOOK_X], std.f32.clamp((ax - ex) / size / 2.2, 0.0 - 0.42, 0.42), k)
+    s[LOOK_Y] = mix(s[LOOK_Y], std.f32.clamp((ay - ey) / size / 5.0, 0.0 - 0.14, 0.14), k)
+    let near = there && long(ax - ex, ay - ey) < size * 1.4
+    s[WIDE] = mix(s[WIDE], if s[MODE] == 1.0 { 1.0 } else if near { 0.85 } else { 0.4 }, toward(4.0, dt))
+
+    if t > s[BLINK_AT] { s[BLINK_AT] = t + 2.0 + luck(mut s) * 4.0; s[BLINKED] = t }
+    let b = t - s[BLINKED]
+    if s[MODE] == 2.0 { s[SHUT] = ease(s[CLOCK] * 5.0) * (1.0 - ease((s[CLOCK] - 1.5) * 2.0)) }
+    else { s[SHUT] = std.num.max(if b < 0.09 { ease(b / 0.09) } else { 1.0 - ease((b - 0.12) / 0.22) }, loud * 0.7) }
+
+    // The taffy springs back, and wobbles.
+    if s[HELD] != 1.0 {
+        s[PULL_VX] += (0.0 - s[PULL_X] * 190.0 - s[PULL_VX] * 7.0) * dt
+        s[PULL_VY] += (0.0 - s[PULL_Y] * 190.0 - s[PULL_VY] * 7.0) * dt
+        s[PULL_X] += s[PULL_VX] * dt
+        s[PULL_Y] += s[PULL_VY] * dt
+    }
+
+    for i in 0..TEARS {
+        let d = TEAR0 + i * TEAR
+        s[d + 1] += dt * s[d + 3] * (0.07 + s[SAD] * 0.55) * std.num.max(1.0, s[MOST] / 30.0)
+        if s[d + 1] > s[d + 2] { if s[MODE] == 0.0 && s[KIDS] < s[MOST] { drop(mut s, i) } else { s[d + 1] = s[d + 2] } }
+    }
+
+    let n = s[KIDS].to_u64()
+    let home = s[MODE] == 2.0
+    for i in 0..n {
+        let o = KID0 + i * KID
+        if home {
+            s[o + 2] = mix(s[o + 2], (ex - s[o]) * 5.0 / pace, dt * 5.0)
+            s[o + 3] = mix(s[o + 3], (ey - s[o + 1]) * 5.0 / pace, dt * 5.0)
+            s[o + 4] = mix(s[o + 4], if s[CLOCK] > 0.5 { 0.0 } else { s[o + 5] }, dt * 3.0)
+        } else {
+            s[o + 2] += hand[3] * 420.0 * dt + std.f32.sin(i.to_f32() * 2.4 + t * 9.0) * loud * 500.0 * dt
+            s[o + 3] += hand[4] * 420.0 * dt - loud * 1500.0 * dt
+        }
+        s[o + 2] *= fade(dt * 0.9)
+        s[o + 3] *= fade(dt * 0.6)
+        s[o] += s[o + 2] * pace * dt
+        s[o + 1] += s[o + 3] * pace * dt
+        if s[o + 6] >= 0.0 {
+            s[o + 6] += dt
+            if !home { s[o + 4] = mix(s[o + 4], s[o + 5], toward(5.0, dt)) }
+            s[o + 7] -= dt
+            if s[o + 7] < 0.0 { s[o + 7] = 1.5 + luck(mut s) * 5.0 }
+            let sleepy = 1.0 - ease(s[o + 6] * 2.0 - 0.7)
+            let blink = if s[o + 7] < 0.2 { std.f32.sin(s[o + 7] * 15.7) } else { 0.0 }
+            let all = if s[MODE] == 1.0 { ease(s[CLOCK] * 6.0 - 9.0) } else if home { 1.0 } else { 0.0 }
+            s[o + 8] = std.num.max(std.num.max(sleepy, blink), all)
+        }
+        if touching && s[HELD] != 1.0 && !home {
+            let dx = s[o] - hand[0]
+            let dy = s[o + 1] - hand[1]
+            let d = std.num.max(long(dx, dy), 0.001)
+            let reach = s[o + 4] + size * 0.14
+            if d < reach { let push = (reach - d) * 26.0 / pace / d; s[o + 2] += dx * push; s[o + 3] += dy * push }
+        }
+    }
+    if !home { pile(mut s, n, w, h, pace) }
+
+    let j = 0u64
+    let m = s[BITS].to_u64()
+    for i in 0..m {
+        let p = BIT0 + i * BIT
+        s[p + 3] += 420.0 * dt
+        s[p] += s[p + 2] * pace * dt
+        s[p + 1] += s[p + 3] * pace * dt
+        s[p + 4] -= dt * 1.6 * pace
+        if s[p + 4] > 0.4 && s[p + 1] < h + 9.0 {
+            let q = BIT0 + j * BIT
+            for c in 0..BIT { s[q + c] = s[p + c] }
+            j += 1
+        }
+    }
+    s[BITS] = j.to_f32()
+
+    // A full house. They all stare, they all blink, and they melt back into her. Then she opens with a new pupil.
+    if s[MODE] == 0.0 {
+        let young = false
+        for i in 0..s[KIDS].to_u64() { if s[KID0 + i * KID + 6] < 1.2 { young = true } }
+        if s[KIDS] < s[MOST] || young { s[CLOCK] = 0.0 }
+        else if s[CLOCK] > 0.8 { s[MODE] = 1.0; s[CLOCK] = 0.0; s[HELD] = 0.0; s[DID_STARE] += 1.0 }
+    } else if s[MODE] == 1.0 {
+        if s[CLOCK] > 1.75 { s[MODE] = 2.0; s[CLOCK] = 0.0; s[DID_MELT] += 1.0 }
+    } else {
+        if s[CLOCK] > 1.4 && s[KIDS] > 0.0 {
+            s[KIDS] = 0.0
+            s[KIND] = if s[KIND] > 3.5 { 0.0 } else { s[KIND] + 1.0 }
+            s[HUE] += 0.17
+            s[HUE] -= std.f32.floor(s[HUE])
+            s[GRAB_X] = ex
+            s[GRAB_Y] = ey
+            s[PULL_VY] = 260.0 * pace
+            s[SAD] = 0.0
+            s[DID_OPEN] += 1.0
+        }
+        if s[CLOCK] > 2.1 { s[MODE] = 0.0; s[CLOCK] = 0.0; s[BLINK_AT] = t + 1.5 }
+    }
+}
+
+/// They bump, roll and settle. The first thing a tear touches hatches it.
+priv fn pile(mut s: [f32], n: u64, w: f32, h: f32, pace: f32) {
+    for _ in 0..5u64 {
+        for i in 0..n {
+            let a = KID0 + i * KID
+            for j in i + 1..n {
+                let q = KID0 + j * KID
+                let dx = s[q] - s[a]
+                let dy = s[q + 1] - s[a + 1]
+                let reach = (s[a + 4] + s[q + 4]) * 1.02
+                if dx.abs() >= reach || dy.abs() >= reach { continue }
+                let d = std.num.max(long(dx, dy), 0.001)
+                if d >= reach { continue }
+                let px = dx / d * (reach - d) * 0.5
+                let py = dy / d * (reach - d) * 0.5
+                s[a] -= px
+                s[a + 1] -= py
+                s[q] += px
+                s[q + 1] += py
+                s[a + 2] -= px * 3.0 / pace
+                s[a + 3] -= py * 3.0 / pace
+                s[q + 2] += px * 3.0 / pace
+                s[q + 3] += py * 3.0 / pace
+                if s[q + 6] >= 0.0 { hatch(mut s, a) } else if s[a + 6] >= 0.0 { hatch(mut s, q) }
+            }
+            let r = s[a + 4]
+            if s[a] < r { s[a] = r; s[a + 2] *= 0.0 - 0.3 }
+            if s[a] > w - r { s[a] = w - r; s[a + 2] *= 0.0 - 0.3 }
+            if s[a + 1] > h - r { s[a + 1] = h - r; s[a + 3] *= 0.0 - 0.3; s[a + 2] *= 0.96; hatch(mut s, a) }
+            if s[a + 1] < r && s[a + 6] >= 0.0 { s[a + 1] = r; s[a + 3] *= 0.0 - 0.3 }
+        }
+    }
+}
+
+// ---- how it looks
+
+/// Goo. Joins a shape to whatever is there with a soft neck. Depths above 0 are inside.
+@inline
+priv fn join(mut depth: [f32], i: u64, d: f32, soft: f32) {
+    let a = depth[i]
+    let k = std.num.max(soft - (a - d).abs(), 0.0) / soft
+    depth[i] = std.num.max(a, d) + k * k * soft * 0.25
+}
+
+/// A drip: fat at the top, slim in the middle, round at the tip. With both ends together it's a ball.
+priv fn rod(mut depth: [f32], w: u64, h: u64, x: f32, y0: f32, y1: f32, r0: f32, r1: f32, soft: f32) {
+    let reach = std.num.max(r0, r1) + soft
+    if y1 + reach <= 0.0 || x + reach <= 0.0 { return }
+    let thin = 0.45 * std.num.min(1.0, (y1 - y0) / (r0 + r1))
+    let tall = if y1 - y0 > 0.001 { y1 - y0 } else { 1.0 }
+    let ax = std.num.max(x - reach, 0.0).to_u64()
+    let ay = std.num.max(y0 - reach, 0.0).to_u64()
+    let bx = std.num.min((x + reach).to_u64() + 1, w)
+    let by = std.num.min((y1 + reach).to_u64() + 1, h)
+    for py in ay..by {
+        let y = py.to_f32()
+        let t = clamp01((y - y0) / tall)
+        let fat = mix(r0, r1, t) * (if thin > 0.0 { 1.0 - thin * std.f32.sin(t * 3.14159) } else { 1.0 })
+        let dy = y - std.f32.clamp(y, y0, y1)
+        for px in ax..bx {
+            let dx = px.to_f32() - x
+            let d = fat - std.f32.sqrt(dx * dx + dy * dy)
+            if d > 0.0 - soft { join(mut depth, py * w + px, d, soft) }
+        }
+    }
+}
+
+/// How deep a spot is in the pupil. `a` is its angle.
+priv fn pupil(kind: u64, x: f32, y: f32, a: f32, t: f32) -> f32 {
+    if kind == 0 {      // x
+        let u = (x + y).abs() * 0.7071
+        let v = (x - y).abs() * 0.7071
+        return std.num.max(std.num.min(0.75 - u, 0.22 - v), std.num.min(0.75 - v, 0.22 - u))
+    }
+    if kind == 1 { return 0.24 - long(x, y * 0.33) }                                   // cat
+    if kind == 2 { return 0.42 + 0.2 * std.f32.cos(5.0 * (a + TAU * 0.25)) - long(x, y) }   // star
+    if kind == 3 {      // heart
+        let u = x * 1.5
+        let v = 0.1 - y * 1.5
+        let q = u * u + v * v - 0.75
+        return (u * u * v * v * v - q * q * q) * 1.2
+    }
+    let d = long(x, y)  // dizzy
+    std.num.min(0.8 - d, 0.16 * std.f32.sin(a + d * 13.0 - t * 3.0))
+}
+
+/// One eyeball at `u`, `v`. `iris` is how big the colored part is, `lx` and `ly` where it looks, `lit` how much light it gets.
+/// `face` is what the camera sees, or empty.
+priv fn ball(u: f32, v: f32, iris: f32, lx: f32, ly: f32, open: f32, lit: f32, kind: u64, hue: f32, t: f32, face: [u8]) -> (f32, f32, f32) {
+    let s = ease(lit) * 1.04
+    let k = lit * (1.0 - lit)
+    let c = film(hue + 0.6 + u * 0.4 - v * 0.5)
+    let r = s + c.0 * k
+    let g = s + c.1 * k
+    let b = s + c.2 * k
+    let x = (u - lx) / iris
+    let y = (v - ly) / iris
+    let q2 = x * x + y * y
+    if q2 < 1.1025 {
+        let q = std.f32.sqrt(q2)
+        let a = std.f32.atan2(y, x)
+        let thread = 0.75 + 0.25 * std.f32.sin(a * 23.0 + std.f32.sin(a * 7.0) * 3.0)
+        let dark = thread * (1.0 - 0.92 * ease((q - 0.8) * 5.0)) * (0.35 + 0.65 * lit)
+        let i = film(hue + q * 0.9 - t * 0.06 + 0.04 * std.f32.sin(a * 3.0 + t))
+        r = i.0 * dark
+        g = i.1 * dark
+        b = i.2 * dark
+        let o = 0.5 + open * 0.42
+        let mirror = face.len() == FACE * FACE
+        let p = if mirror { 0.82 - q } else { pupil(kind, x / o, y / o, a, t) }
+        if p > 0.0 {
+            r = 0.0
+            g = 0.0
+            b = 0.0
+            if mirror {
+                let n = FACE.to_f32()
+                let fx = (std.f32.clamp(0.5 - x / 1.7, 0.0, 0.99) * n).to_u64()     // a mirror, so the other way round
+                let fy = (std.f32.clamp(0.5 + y / 1.7, 0.0, 0.99) * n).to_u64()
+                let l = face[fy * FACE + fx].to_f32() / 255.0
+                let m = film(hue + l * 0.8)
+                r = m.0 * l * 1.3
+                g = m.1 * l * 1.3
+                b = m.2 * l * 1.3
+            }
+        } else if p > 0.0 - 0.07 { r = 1.0; g = 1.0; b = 1.0 }
+    }
+    // The window it's looking at, four panes.
+    let hx = (u - lx * 0.5 + iris * 0.4).abs()
+    let hy = (v - ly * 0.5 + iris * 0.4).abs()
+    if hx < iris * 0.2 && hy < iris * 0.2 && hx > iris * 0.03 && hy > iris * 0.03 { return (1.0, 1.0, 1.0) }
+    (r, g, b)
+}
+
+/// Five shades of each color. The dots fake the rest.
+@inline
+priv fn put(mut p: [u8], i: u64, th: f32, r: f32, g: f32, b: f32) {
+    let o = i * 4
+    p[o] = (10.0 + 61.0 * std.f32.floor(clamp01(r) * 4.0 + th)).to_u8()
+    p[o + 1] = (10.0 + 61.0 * std.f32.floor(clamp01(g) * 4.0 + th)).to_u8()
+    p[o + 2] = (12.0 + 60.5 * std.f32.floor(clamp01(b) * 4.0 + th)).to_u8()
+}
+
+pub fn draw(mut pixels: [u8], mut depth: [f32], s: [f32], dots: [u8], face: [u8], w: u64, h: u64) {
+    if w < 16 || h < 16 || pixels.len() != w * h * 4 || depth.len() != w * h || s.len() < STATE || dots.len() != 4096 || s[SIZE] < 4.0 { return }
+    let size = s[SIZE]
+    let ex = s[EX]
+    let ey = s[EY]
+    let t = s[T]
+    let hue = s[HUE]
+    let kind = s[KIND].to_u64()
+    let shut = s[SHUT]
+    let pull_x = s[PULL_X]
+    let pull_y = s[PULL_Y]
+    let grab_x = s[GRAB_X] + pull_x
+    let grab_y = s[GRAB_Y] + pull_y
+    let slack = 1.0 / (size * size * 0.22)
+    let taut = pull_x.abs() + pull_y.abs() > 0.3
+    let soft = size * 0.13
+    let rim = std.num.max(size * 0.085, 3.0)
+    let none = Vec.filled<u8>(0, 0u8)
+    for i in 0..w * h {
+        depth[i] = 0.0 - 9.0
+        pixels[i * 4] = 10u8
+        pixels[i * 4 + 1] = 10u8
+        pixels[i * 4 + 2] = 12u8
+        pixels[i * 4 + 3] = 255u8
+    }
+    let side = size * 1.5
+    let x0 = std.num.max(ex - side + std.num.min(pull_x, 0.0), 0.0).to_u64()
+    let x1 = std.num.min((ex + side + std.num.max(pull_x, 0.0)).to_u64(), w)
+    let y0 = std.num.max(ey - side + std.num.min(pull_y, 0.0), 0.0).to_u64()
+    let y1 = std.num.min(std.num.max(ey + side + std.num.max(pull_y, 0.0), 0.0).to_u64(), h)
+    for py in y0..y1 {
+        for px in x0..x1 {
+            let x = px.to_f32()
+            let y = py.to_f32()
+            if taut { let dx = x - grab_x; let dy = y - grab_y; let k = fade((dx * dx + dy * dy) * slack); x -= pull_x * k; y -= pull_y * k }
+            let u = (x - ex) / size
+            let v = (y - ey) / size
+            let a = u.abs()
+            let d = if a < 1.0 { let c = arc(u); std.num.min(v + 0.6 * c, 0.38 * c - v) * 0.8 } else { 0.0 - long(a - 1.0, v) }
+            if d > 0.0 - 0.3 { depth[py * w + px] = (d + 0.13 + 0.022 * std.f32.sin(u * 7.0 + t) + 0.016 * std.f32.sin(u * 13.0 - t * 1.4)) * size }
+        }
+    }
+    for i in 0..TEARS {
+        let d = TEAR0 + i * TEAR
+        let from = s[d] * size + ex
+        let off = from - s[GRAB_X]
+        let q = fade(off * off * slack) * 0.8
+        let y = ey + (low(s[d]) + 0.05) * size + pull_y * q
+        rod(mut depth, w, h, from + pull_x * q, y, y + s[d + 1] * size, size * 0.075, size * (0.045 + 0.05 * s[d + 1] / s[d + 2]), soft)
+    }
+    let n = s[KIDS].to_u64()
+    for i in 0..n {
+        let o = KID0 + i * KID
+        let r = s[o + 4]
+        if s[o + 6] < 0.0 { rod(mut depth, w, h, s[o], s[o + 1] - std.f32.clamp(s[o + 3] * 0.03, 0.0, 9.0) * s[PACE], s[o + 1], r * 0.5, r * 1.12, 1.0) }
+        else { rod(mut depth, w, h, s[o], s[o + 1], s[o + 1], r * 1.12, r * 1.12, soft * 0.8) }
+    }
+    for i in 0..s[BITS].to_u64() {
+        let o = BIT0 + i * BIT
+        rod(mut depth, w, h, s[o], s[o + 1], s[o + 1], s[o + 4], s[o + 4], 1.0)
+    }
+
+    // Black glass with every color in its edge, and the eye inside it.
+    for py in 0..h {
+        for px in 0..w {
+            let i = py * w + px
+            let d = depth[i]
+            if d <= 0.0 { continue }
+            let e = d / rim
+            let on = ease((1.0 - e) * 1.9) + 0.13
+            let lip = ease((0.22 - e) * 8.0)
+            let c = film(hue + px.to_f32() / w.to_f32() * 0.7 + py.to_f32() / h.to_f32() * 1.3 + e * 0.8 - t * 0.03)
+            let r = c.0 * on + lip
+            let g = c.1 * on + lip
+            let b = c.2 * on + lip
+            if px >= x0 && px < x1 && py >= y0 && py < y1 {
+                let x = px.to_f32()
+                let y = py.to_f32()
+                if taut { let dx = x - grab_x; let dy = y - grab_y; let k = fade((dx * dx + dy * dy) * slack); x -= pull_x * k; y -= pull_y * k }
+                let u = (x - ex) / size
+                let v = (y - ey) / size
+                if u.abs() < 1.0 {
+                    let up = lid(u, shut)
+                    let down = low(u)
+                    let edge = std.num.min(v - up, down - v)
+                    if edge > 0.0 {
+                        let lit = clamp01((0.94 - u * u * 0.7 - v * v * 1.3) * ease((v - up) * 6.0) * (0.5 + 0.5 * ease((down - v) * 9.0)))
+                        let q = ball(u, v, 0.35, s[LOOK_X], s[LOOK_Y], s[WIDE], lit, kind, hue, t, face)
+                        r = q.0
+                        g = q.1
+                        b = q.2
+                    } else if v < up && v > lid(u, 0.0) {
+                        let q = film(hue + u * 0.3 + v)
+                        let sheen = 0.12 + 0.35 * ease(1.0 - (v - up + 0.2).abs() * 4.0)
+                        r = q.0 * sheen
+                        g = q.1 * sheen
+                        b = q.2 * sheen
+                    } else if edge > 0.0 - 0.02 { r = 1.0; g = 1.0; b = 1.0 }
+                }
+            }
+            put(mut pixels, i, (dots[(py % 64) * 64 + px % 64].to_f32() + 0.5) / 256.0, r, g, b)
+        }
+    }
+
+    // The babies' eyes go on top of their goo. When you leave, they look up at her.
+    let stare = s[MODE] == 1.0
+    let recent = t - s[SEEN] < 3.0
+    let ax = if recent { s[LAST_X] } else { ex }
+    let ay = if recent { s[LAST_Y] } else { ey }
+    for i in 0..n {
+        let o = KID0 + i * KID
+        if s[o + 6] < 0.0 || s[o + 4] < 1.0 { continue }
+        let kx = s[o]
+        let ky = s[o + 1]
+        let rr = s[o + 4] * 0.84
+        if kx + rr <= 0.0 || ky + rr <= 0.0 { continue }
+        let shy = s[o + 8]
+        let dx = if stare { 0.0 } else { ax - kx }
+        let dy = if stare { 0.0 } else { ay - ky }
+        let f = 0.34 / (long(dx, dy) + s[o + 4])
+        let bx = std.num.min((kx + rr).to_u64() + 1, w)
+        let by = std.num.min((ky + rr).to_u64() + 1, h)
+        for py in std.num.max(ky - rr, 0.0).to_u64()..by {
+            for px in std.num.max(kx - rr, 0.0).to_u64()..bx {
+                let u = (px.to_f32() - kx) / rr
+                let v = (py.to_f32() - ky) / rr
+                let q = u * u + v * v
+                if q > 1.0 { continue }
+                let gap = (1.0 - shy) * 1.02 * (1.0 - u * u * 0.45)
+                let z = (v - 0.35 * shy * (1.0 - u * u)).abs() - gap     // asleep, the lid is a little smile
+                let c = if z > 0.0 - 0.03 {
+                    if z < 0.12 && q < 0.8 { (1.0f32, 1.0f32, 1.0f32) } else { let m = film(hue + i.to_f32() * 0.37 + v * 0.4); (m.0 * 0.3, m.1 * 0.3, m.2 * 0.3) }
+                } else { ball(u, v, 0.6, dx * f, dy * f, if stare { 1.0 } else { 0.55 }, clamp01((1.12 - q * 0.75) * ease((v + gap) * 4.0)), kind, hue, t, none) }
+                put(mut pixels, py * w + px, (dots[(py % 64) * 64 + px % 64].to_f32() + 0.5) / 256.0, c.0, c.1, c.2)
+            }
+        }
+    }
+}
+
+@export("bawl_start")
+pub fn bawl_start(mut s: [f32], seed: f32) { start(mut s, seed) }
+@export("bawl_place")
+pub fn bawl_place(mut s: [f32], w: u32, h: u32) { place(mut s, w.to_f32(), h.to_f32()) }
+@export("bawl_live")
+pub fn bawl_live(mut s: [f32], hand: [f32], dt: f32) { live(mut s, hand, dt) }
+@export("bawl_cry")
+pub fn bawl_cry(mut s: [f32]) { cry(mut s) }
+@export("bawl_shake")
+pub fn bawl_shake(mut s: [f32]) { shake(mut s) }
+@export("bawl_draw")
+pub fn bawl_draw(mut pixels: [u8], mut depth: [f32], s: [f32], dots: [u8], face: [u8], w: u32, h: u32) { draw(mut pixels, mut depth, s, dots, face, w.to_u64(), h.to_u64()) }
+
+@export("bawl_root")
+pub fn root() -> u32 {
+    let s = Vec.filled<f32>(STATE, 0.0)
+    let hand = Vec.filled<f32>(6, 0.0)
+    let dots = Vec.filled<u8>(16, 0u8)
+    let crowd = Vec.filled<f32>(32, 0.0)
+    sand.drip_sand(mut dots, mut crowd, 4u32)
+    bawl_start(mut s, 0.5)
+    bawl_place(mut s, 16u32, 16u32)
+    bawl_live(mut s, hand, 0.016)
+    bawl_cry(mut s)
+    bawl_shake(mut s)
+    let pixels = Vec.filled<u8>(1024, 0u8)
+    let depth = Vec.filled<f32>(256, 0.0)
+    bawl_draw(mut pixels, mut depth, s, dots, dots, 16u32, 16u32)
+    pixels[0].to_u32()
+}
+
+test "left alone, she fills the floor, swallows them all and opens with a new pupil" {
+    let s = Vec.filled<f32>(STATE, 0.0)
+    let hand = Vec.filled<f32>(6, 0.0)
+    hand[4] = 1.0
+    start(mut s, 0.3)
+    place(mut s, 260.0, 370.0)
+    let full = false
+    let stared = false
+    for _ in 0..7200u64 {
+        live(mut s, hand, 0.0166)
+        assert s[KIDS] <= s[MOST]
+        if s[KIDS] == s[MOST] { full = true }
+        if s[MODE] == 1.0 { stared = true }
+        if s[KIND] > 0.0 { break }
+    }
+    assert full
+    assert stared
+    assert s[KIND] == 1.0
+    assert s[KIDS] == 0.0
+}
+
+test "nobody rolls off the screen, whichever way is down" {
+    let s = Vec.filled<f32>(STATE, 0.0)
+    let hand = Vec.filled<f32>(6, 0.0)
+    start(mut s, 0.7)
+    place(mut s, 300.0, 200.0)
+    for i in 0..2400u64 {
+        hand[3] = std.f32.sin(i.to_f32() * 0.01)
+        hand[4] = std.f32.cos(i.to_f32() * 0.01)
+        live(mut s, hand, 0.0166)
+        if s[MODE] == 2.0 { continue }
+        for k in 0..s[KIDS].to_u64() {
+            let o = KID0 + k * KID
+            if s[o + 6] >= 0.0 { assert s[o] >= 0.0 && s[o] <= 300.0 && s[o + 1] >= 0.0 - 1.0 && s[o + 1] <= 201.0 }
+        }
+    }
+}
+
+test "let go of the taffy and it settles where it was" {
+    let s = Vec.filled<f32>(STATE, 0.0)
+    let hand = Vec.filled<f32>(6, 0.0)
+    start(mut s, 0.1)
+    place(mut s, 260.0, 370.0)
+    live(mut s, hand, 0.0166)
+    hand[0] = s[EX]
+    hand[1] = s[EY]
+    hand[2] = 2.0
+    live(mut s, hand, 0.0166)
+    hand[0] += 90.0
+    for _ in 0..30u64 { live(mut s, hand, 0.0166) }
+    assert s[PULL_X] > 20.0
+    hand[2] = 0.0
+    for _ in 0..240u64 { live(mut s, hand, 0.0166) }
+    assert s[PULL_X].abs() < 0.5
+}

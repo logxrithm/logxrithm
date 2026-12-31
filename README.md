@@ -15,7 +15,8 @@ There's no build step. What's in this folder is what gets served.
 | `js/kinds.js` | Software, Digital media, Physical media: the names the menu and the shelf use |
 | `js/menu.js` | The dripping Labs menu |
 | `labs/kali/molten.js` | Kali in liquid copper. Her shape is `kali-map.png`, the metal is `engine/molten.blood` |
-| `labs/icu/icu.js` | I C U: when it blinks, where it looks, how upset it is. The drawing is `engine/icu.blood` |
+| `labs/icu/bawl.js` | I C U: where your finger is, which way is down, the camera and the sound. She lives in `engine/bawl.blood` |
+| `labs/icu/icu.js` | The first I C U, with fingers. She still works the lost page. The drawing is `engine/icu.blood` |
 | `js/thoughts.js` | The thoughts driving past. Add your own |
 | `images/` | Project pictures and the turning clip. `figure-goal-not-real.jpg` is a rendition, so keep its label |
 | `js/main.js` | The mixer, stirring, the photo button and the clock |

@@ -141,7 +141,8 @@ else {
 
   // How far the picture follows the liquid. The same sum as push in light.js, so sand and glass move as one.
   const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-  const melt = () => (0.1 + 0.9 * smooth(0, 0.75, +knob.value)) * (look.pattern === 7 ? 0.16 + 0.59 * smooth(0.6, 1, +knob.value) : 1);
+  let poured = false; // a photo is in the glass
+  const melt = () => (0.1 + 0.9 * smooth(0, 0.75, +knob.value)) * (poured ? 0.3 + 0.7 * smooth(0.55, 1, +knob.value) : look.pattern === 7 ? 0.16 + 0.59 * smooth(0.6, 1, +knob.value) : 1);
   let lastStep = 0.016;
 
   function flow(dt) {
@@ -267,13 +268,13 @@ else {
     try {
       const probe = await createImageBitmap(file), k = Math.min(1, 2048 / Math.max(probe.width, probe.height));
       light.photo(k < 1 ? await createImageBitmap(probe, { resizeWidth: Math.round(probe.width * k), resizeHeight: Math.round(probe.height * k), resizeQuality: 'high' }) : probe);
-      $('back').hidden = false; $('photo').parentElement.hidden = true;
+      poured = true; $('back').hidden = false; $('photo').parentElement.hidden = true;
     } catch { says.value = "That file didn't open as a picture. Try a JPEG or PNG."; }
     e.target.value = '';
     if (still) draw(true);
   });
   $('back').addEventListener('click', () => {
-    light.photo(null);
+    light.photo(null); poured = false;
     $('back').hidden = true; $('photo').parentElement.hidden = false;
     $('photo').focus();
     if (still) draw(true);

@@ -310,21 +310,30 @@ void main(){
     if (bare > .5) { words = 1.; nav = 1.; rim = 1.; }
     float shade = (pattern == 0 || pattern == 2 ? smoothstep(.012, .07, length(p)) : 1.) * (.12 + .88 * rim) * words * nav;
     if (hasPhoto > .5) {
-      float shape_ = size.x / size.y;
-      vec2 fit = shape_ > photoShape ? vec2(1., photoShape / shape_) : vec2(shape_ / photoShape, 1.);
-      vec2 q = uv + push * vec2(size.y / size.x, 1.) * 1.1;
-      float hh = dome(spiralPhase(p)); float e = .006;
-      vec2 g = vec2(dome(spiralPhase(p + vec2(e, 0))) - hh, dome(spiralPhase(p + vec2(0, e))) - hh) / e * .0011;
-      vec2 split = g + vec2(flow.z, -flow.w) * .00032 + (uv - .5) * .006;
+      // The photo hangs in the open space above the words, whole if it can be. Only the liquid bends it.
+      float floor_ = wide > .5 ? .3 : .4, room_ = 1. - floor_;                       // where the words stop
+      float across = size.x / size.y, tall = min(max(across / photoShape, room_), room_ * 1.25);   // its height, in screens
+      vec2 span = vec2(tall * photoShape / across, tall);
+      vec2 bend = push * vec2(1. / across, 1.) * mix(.3, 1., smoothstep(.55, 1., x));   // holds together until there's a lot of rhythm
+      vec2 q = (uv + bend - vec2(.5, floor_ + room_ * .5)) / span + .5;
+      float pulled = smoothstep(.02, .16, length(bend));
+      vec2 split = (vec2(flow.z, -flow.w) * .0004 + (uv - vec2(.5, .7)) * .05 * pulled) * (.3 + .7 * pulled);
       vec3 sum = vec3(0), all = vec3(0);
       for (int i = 0; i < 8; i++) {
         float l = (float(i) + .5) / 8.; vec3 w = wave(l);
-        vec2 s = (q + split * (l * 3. - .8) - .5) * fit + .5;
+        vec2 s = q + split * (l - .5);
         sum += texture(photo, vec2(s.x, 1. - s.y)).rgb * w; all += w;
       }
       c = sum / all;
       float lum = dot(c, vec3(.3, .59, .11));
-      c = mix(c, film(lum * .9 + length(p) * .2 + time * .02) * lum * 1.5, .25) * 1.12 * mix(1., .1, 1. - words) * (.6 + .4 * nav);
+      c = mix(c, film(lum * .9 + length(bend) * 2. + time * .02) * lum * 1.4, .22 * pulled);
+      // Past its edge there's nothing, and the edge itself is glass.
+      vec2 near = min(q, 1. - q) * span * vec2(across, 1.); float edge = min(near.x, near.y);
+      c *= smoothstep(-.001, .003, edge);
+      vec3 rimlight = (film(q.y * 1.5 + q.x + time * .03) * smoothstep(.022, 0., edge) * .75 + vec3(smoothstep(.005, .001, abs(edge - .003)) * .35)) * step(0., edge);
+      float hush = 1. - .94 * smoothstep(floor_ + .1, floor_ - .12, uv.y);
+      c = -log(1. - min(c * hush + rimlight * max(hush, .8), .985)) / 1.75 * (.5 + .5 * nav);                   // undo the glass's exposure, so it looks like your photo
+      words = hush * .3;
     } else c = shade < .012 ? vec3(0) : surface(p) * shade;
     light_ = .1 + .9 * words;
   }
