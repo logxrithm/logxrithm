@@ -187,14 +187,15 @@ footer .mail{display:inline-block;font-size:clamp(23px,5.4vw,84px);font-weight:7
 .curtain{position:absolute;left:0;top:0;max-width:none;pointer-events:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(prefers-reduced-motion:reduce){.labs-panel b{transition:none}}
-/* The last line: the only red on the site. It's in blood-lang.org's hand, their red and their type. js/written draws it and lets it run */
+/* Between the other two at the very bottom, and the only red on the site. It's in blood-lang.org's hand, their red and their type. js/written draws it and lets it run */
 @font-face{font-family:Anton;src:url(../fonts/anton-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
-.written{position:relative;display:block;width:fit-content;margin-top:clamp(48px,6vw,96px);padding-bottom:1.05em;font:400 clamp(27px,3.5vw,50px)/1 Anton,Impact,sans-serif;letter-spacing:.02em;text-transform:uppercase;white-space:nowrap;color:#dc1f3a;text-decoration:none}
+.end{align-items:baseline}
+.written{position:relative;display:block;width:fit-content;padding:12px 0;font:400 22px/1 Anton,Impact,sans-serif;letter-spacing:.02em;text-transform:uppercase;white-space:nowrap;color:#dc1f3a;text-decoration:none}
 .written:hover{color:#dc1f3a}
-.written canvas{position:absolute;top:0;max-width:none;pointer-events:none}
+.written canvas{position:absolute;top:12px;max-width:none;pointer-events:none}
 .written.running,.written.running:hover{color:transparent}
-.written:focus-visible{outline-offset:8px}
-footer:has(.written){padding-bottom:0}
+@media(max-width:820px){.written{order:1}}
+@media(min-width:821px){.end{display:grid;grid-template-columns:1fr auto 1fr}.end>:last-child{justify-self:end}}
 /* The cursor, drawn by cursor/cursor.blood: a black + with a line of rainbow round it, and a hand to match over anything you
    can press. Real cursors, so they never lag. Typing keeps its usual one, and so does anyone who asked for more contrast */
 @media(pointer:fine){@media not (prefers-contrast:more){@media not (forced-colors:active){

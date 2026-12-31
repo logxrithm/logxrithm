@@ -25,7 +25,7 @@ async function write() {
     const type = page.getImageData(0, 0, w, h).data;
     g = { ink: room(w * h), field: room(w * h * 8), depth: room(w * h * 4), pix: room(w * h * 4) };
     const ink = new Uint8Array(e.memory.buffer, g.ink, w * h); for (let i = 0; i < ink.length; i++) ink[i] = type[i * 4 + 3];
-    e.written_measure(g.ink, w * h, g.field, w * h * 2, w, h, scale, seed);
+    e.written_measure(g.ink, w * h, g.field, w * h * 2, w, h, scale * 0.6, seed);   // small type, small tears
     canvas.width = w; canvas.height = h;
     canvas.style.cssText = `left:${-EDGE * dot}px;width:${w * dot}px;height:${h * dot}px`;
     draw();
